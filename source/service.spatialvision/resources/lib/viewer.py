@@ -14,6 +14,7 @@ import xbmcvfs
 
 import backdrop
 import boards
+import capture
 import colours
 import dome
 import firsts
@@ -208,6 +209,10 @@ class Settings:
                                          stops=LOUDNESS_MADE)  # the speakers' colours as they light up
         self.only_objects = addon.getSettingBool("only_objects")
         self.grid = min(100, max(0, addon.getSettingInt("grid_opacity"))) / 100.0  # « Opacité du quadrillage »
+        self.logo_opacity = min(100, max(0, addon.getSettingInt("logo_opacity"))) / 100.0  # of the format's logo
+        self.channels_opacity = min(100, max(0, addon.getSettingInt("channels_opacity"))) / 100.0  # of "7.1.4" beside it
+        self.hdr_extra = min(100, max(0, addon.getSettingInt("hdr_extra")))  # added to all these, in %, while HDR10 (or HLG) goes out
+        self.dv_extra = min(100, max(0, addon.getSettingInt("dv_extra")))  # and while Dolby Vision does
         self.edge = addon.getSettingBool("room_edge")  # « Contre le bord »
         self.logo = addon.getSettingBool("logo")
         self.inside = addon.getSettingBool("logo_inside")  # it and the channels on the picture surface
@@ -261,7 +266,9 @@ class Settings:
 
 
 CHOSEN = "Other.show-"  # then the name of one of the shortcut's modules
-LEAVE = "Other.leave"  # the key that goes back, over one of modules.LEFT (remotekey.LEAVE)
+LEAVE = "Other.leave"  # the key that goes back, over one of our views: that is what it takes away first (remotekey.LEAVE)
+ABOUT = 5.0  # seconds after a view was asked for, or last seen, in which it is about to come
+LEFT_SOON = 10.0  # seconds after that key in which whoever leaves the video did it for that, see Viewer._comes_again()
 ON_SIDE = "Other." + modules.SIDE_TOLD  # then what is to be seen beside the settings (Viewer._only()), or "over"
 
 # Those that only change how the room looks: the film's sound, already followed, goes on; the room on the
@@ -269,10 +276,21 @@ ON_SIDE = "Other." + modules.SIDE_TOLD  # then what is to be seen beside the set
 LOOKS = frozenset((
     "corner", "seat_kind", "room", "frame", "rounded", "size", "cubes", "opacity", "room_opacity", "seat", "screen",
     "lines", "wave", "stands", "always",
-    "object_lines", "sizes", "mixed", "view", "grid", "edge", "inside",
+    "object_lines", "sizes", "mixed", "view", "grid", "edge", "inside", "logo_opacity", "channels_opacity", "hdr_extra", "dv_extra",
     "balls", "loudness", "only_objects", "logo", "channels", "count", "heat", "flat_heat", "object_heat", "heat_colours",
     "heat_custom", "heat_room", "dome", "dome_look", "dome_layers", "headphones", "listener", "layout", "tall",
 ))
+
+
+def _hdr_out():
+    """What HDR goes out now, as Kodi tells it (and where it tells nothing, as the video's own is): "dv" for Dolby Vision, "hdr" for HDR10, HDR10+
+    or HLG, "" for SDR or nothing."""
+    kind = xbmc.getInfoLabel("Player.Process(videooutputhdrtype)").strip().lower()
+    if not kind or "(" in kind:  # an unknown label comes back as it was asked
+        kind = xbmc.getInfoLabel("VideoPlayer.HdrType").strip().lower()
+    if not kind or kind in ("sdr", "none", "off"):
+        return ""
+    return "dv" if "dolby" in kind else "hdr"
 
 
 def _restarting(settings):
@@ -476,6 +494,8 @@ class Viewer:
         # What the shortcut last showed or hid, "" since Kodi started: its menu then opens on its first view, whatever is shown;
         # what it was last told of all this (_offer()).
         self.last, self.offered = "", None
+        self.picked_at, self.over_at = -ABOUT, -ABOUT  # when a view was last asked for by name, and when one was last seen (_over())
+        self.went = None  # what the key that goes back has just taken away: [the view, when, whether the video was left since]
         # What the settings at the side of the video are about while they are there, what was over the video before; what of the picture was last asked for it.
         self.side, self.before, self.tried = None, None, None
         self.leaving, self.smooth_until = None, 0.0  # the room another is about to take the place of; until when that is wanted once the settings are gone
@@ -664,6 +684,8 @@ class Viewer:
 
     def _want_infos(self, on):
         """« Infos de lecture » asked for over the video, in place of what is there, or away from it."""
+        if on and capture.LIVE:
+            self._infos_settings()  # as bright as HDR10 or Dolby Vision, if that is what goes out now
         self.infos.want(on, self.player.isPlayingVideo())
         if self.infos.shown and not self.infos.own:
             self.analysis.want(False, False, None)
@@ -800,6 +822,49 @@ class Viewer:
             return self.analysis.module
         return ("heat" if self.settings.heat else "scene") if self.shown else ""
 
+    def _over(self):
+        """Whether one of our views is over the video, for the key that goes back to take it away first: not one that was asked for and
+        cannot be there, as with a sound that is not decoded, nor for long one that is late."""
+        if not self._module():
+            return False
+        at = time.monotonic()
+        if self.overlay or self.leaving or self.analysis.overlay or self.analysis.loan or self.infos.there:
+            self.over_at = at
+        return at - max(self.over_at, self.picked_at) < ABOUT
+
+    def _leave_view(self):
+        """The key that goes back, while a view is there."""
+        self.keys.pressed(time.monotonic())
+        if self._over():
+            view = self._shown_view()
+            self._pick(self._module(), "the key that goes back")
+            self.went = [view, time.monotonic(), False]
+
+    def _watch_went(self):
+        """Whether the video is left just after a view was: gone from the front, if not stopped. Back in front, it goes on without."""
+        if self.went and self.settings.remember:
+            front = xbmc.getCondVisibility("Window.IsVisible(fullscreenvideo)")
+            if self.went[2] and front or not self.went[2] and time.monotonic() - self.went[1] > LEFT_SOON:
+                self.went = None
+            elif not front:
+                self.went[2] = True
+
+    def _comes_again(self):
+        """The video is over. If it was left just after the key that goes back had taken a view away, that was to leave: with the setting
+        that remembers the last choice, the view is there with the next video all the same."""
+        went, self.went = self.went, None
+        if not (went and self.settings.remember) or self._module() or not went[2] and time.monotonic() - went[1] > LEFT_SOON:
+            return
+        name, _, kind = went[0].partition("-")
+        if name == modules.OWN:
+            self._want_own(self._own_view(kind))
+        elif name in modules.INFOS:
+            self.infos.want(True)
+        elif name in modules.SOUND:
+            self._want(True)
+        else:
+            self.analysis.again(name == "board")
+
     def _show_view(self, name):
         """What a web page asks for over the video, a view as the shortcut's menu has it, or None for nothing: there from now on,
         should it be there already."""
@@ -877,7 +942,7 @@ class Viewer:
                 self._picture_settings()
         else:
             return
-        self.last = name
+        self.last, self.picked_at, self.went = name, time.monotonic(), None
         log("%s%s %s from %s" % (name, kind and " (%s)" % kind, "shown" if self._module() == name else "off", by))
 
     def _adjust(self, what):
@@ -1107,6 +1172,12 @@ class Viewer:
         return picture.EACH if self.analysis.timed() else DISC_TICK if self.disc else IDLE_TICK
 
     def run(self):
+        try:  # the settings that only count without a video chip (LibreELEC on a PC) are shown there alone
+            addon = xbmcaddon.Addon(ADDON_ID)
+            if addon.getSettingBool("live_box") != capture.LIVE:
+                addon.setSettingBool("live_box", capture.LIVE)
+        except Exception as err:  # noqa: BLE001 - hidden, then
+            log("live box not told: %s" % err, xbmc.LOGERROR)
         if not os.path.exists(ENGINE_DIR + "/omniphony-helper"):
             self._no_engine()
             return
@@ -1151,8 +1222,8 @@ class Viewer:
     def _infos_settings(self):
         """Its ground is that of all the others in one of one's own views, and so is the line around it."""
         st, addon = self.settings, xbmcaddon.Addon(ADDON_ID)
-        self.infos.settings(sayer(addon), st.language, lambda language: sayer(addon, language), st.picture_look["opacity"] if self.own else st.infos_opacity,
-                            st.picture_look["edges"])
+        self.infos.settings(sayer(addon), st.language, lambda language: sayer(addon, language),
+                            st.picture_look["opacity"] if self.own else self._lifted(100)(st.infos_opacity), st.picture_look["edges"])
 
     def _follow_stream(self):
         """Be there when Kodi starts to download a film: it soon is half a minute ahead."""
@@ -1203,6 +1274,7 @@ class Viewer:
             self.ahead.look(self.player.isPlaying())
         if self.player.ended:
             self.player.ended = False
+            self._comes_again()
             if self.side is not None and not self.settings.remember:
                 self.before = None  # the settings go too, and nothing comes back with the next video
             if self.own and not self.settings.remember:
@@ -1228,9 +1300,8 @@ class Viewer:
             self._pick(name)
         if self.monitor.leave:
             self.monitor.leave = False
-            self.keys.pressed(time.monotonic())
-            if self._module() in modules.LEFT:
-                self._pick(self._module(), "the key that goes back")
+            self._leave_view()
+        self._watch_went()
         if self.monitor.changed:
             self.monitor.changed = False
             self._speak()
@@ -1276,7 +1347,7 @@ class Viewer:
         self._offer()
         self._prepare_next()
         self._tell_play()
-        self.keys.look(self.player.isPlayingVideo(), time.monotonic(), self._module() in modules.LEFT)
+        self.keys.look(self.player.isPlayingVideo(), time.monotonic(), self._over())
         self._follow_stream()
         # Off the TV the room goes on for the pages that are open, if any, and for a while after it was
         # hidden by hand.
@@ -1484,10 +1555,13 @@ class Viewer:
         """The view for headphones is there while Kodi plays for them, and only then: the setting is Kodi's own, never chosen here."""
         self.asked_at = time.monotonic()
         try:
-            on = self._ask("Settings.GetSettingValue", setting=HEADPHONES).get("value") is True  # no such setting in some Kodis: the room
+            value = self._ask("Settings.GetSettingValue", setting=HEADPHONES).get("value")  # no such setting in some Kodis: the room
+            on = value is True
+            addon = xbmcaddon.Addon(ADDON_ID)
+            if addon.getSettingBool("kodi_binaural") != (value is not None):  # the view's settings are there only where Kodi has it
+                addon.setSettingBool("kodi_binaural", value is not None)
             if self.settings is not None and self.settings.binaural == on:
                 return
-            addon = xbmcaddon.Addon(ADDON_ID)
             if addon.getSettingBool("binaural") != on:
                 addon.setSettingBool("binaural", on)
                 log("the view %s, as Kodi's sound" % ("for headphones" if on else "of the room"))
@@ -1836,11 +1910,23 @@ class Viewer:
         st, own = self.settings, self.own_sound
         placed = {"after": None if stageoverlay.failed else self.leaving} if not own else {"box": own["box"], "beside": own["beside"], "ground": own["ground"], "black": own["black"], "edged": own["edged"], "crowded": self._crowded(),
                                      "words": boards.words_of(sayer(xbmcaddon.Addon(ADDON_ID)), own["named"])}
+        lift = self._lifted()
         if self._dome():
             return View(st.corner, st.size, st.opacity, st.listener, rounded=st.rounded, layout=st.layout, screen=0.0,
-                        edge=st.edge, dome=st.dome, headphones=st.headphones, **placed)
+                        edge=st.edge, dome=st.dome, headphones=st.headphones, logo_opacity=lift(st.logo_opacity),
+                        channels_opacity=lift(st.channels_opacity), **placed)
         return View(st.corner, st.size, st.opacity, st.seat, st.seat_kind, rounded=st.rounded, layout=st.layout,
-                    screen=st.screen, room=st.room_opacity, grid=st.grid, edge=st.edge, inside=st.inside, **placed)
+                    screen=st.screen, room=lift(st.room_opacity), grid=lift(st.grid), edge=st.edge, inside=st.inside,
+                    logo_opacity=lift(st.logo_opacity), channels_opacity=lift(st.channels_opacity), **placed)
+
+    def _lifted(self, whole=1.0):
+        """What makes an opacity brighter while HDR10 or Dolby Vision goes out, where the GUI looks dimmer than in SDR: a function that adds
+        « HDR10 extra brightness » or « Dolby Vision extra brightness » to it, up to `whole` (1.0, or 100 for those told in %). Nothing for 0 (hidden) or in SDR."""
+        kind = _hdr_out() if capture.LIVE else ""  # only where there is no video chip (LibreELEC on a PC)
+        extra = (self.settings.dv_extra if kind == "dv" else self.settings.hdr_extra if kind else 0) * whole / 100.0
+        if extra <= 0:
+            return lambda opacity: opacity
+        return lambda opacity: min(whole, opacity + extra) if opacity > 0 else opacity
 
     def _heat_colours(self):
         """The heat map's palette, as heat.palette() takes it: a name, or ["custom", its colours]."""

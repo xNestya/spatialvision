@@ -32,6 +32,7 @@
     w_restart_under: "The analysis reads the video from its start. Stop the video, then play it again.",
     w_codec: "This video cannot be analysed", w_codec_under: "Its format is not supported.",
     w_profile: "This video cannot be analysed", w_profile_under: "Dolby Vision profile 5 tells its colours in a way of its own.",
+    w_dolby: "Dolby Vision output", w_dolby_under: "The picture can only be analysed with HDR10 output.",
    
     w_missing: "Not available on this box", w_missing_under: "This system does not give access to the picture of the video.",
     w_failed: "The picture cannot be read", w_failed_under: "Stop the video, then play it again. If that is not enough, restart the device.",
@@ -58,6 +59,7 @@
     w_restart_under: "L'analyse lit la vidéo depuis son démarrage. Arrêtez la vidéo, puis relancez-la.",
     w_codec: "Cette vidéo ne peut pas être analysée", w_codec_under: "Son format n'est pas pris en charge.",
     w_profile: "Cette vidéo ne peut pas être analysée", w_profile_under: "Le Dolby Vision profil 5 code ses couleurs d'une manière qui lui est propre.",
+    w_dolby: "Sortie en Dolby Vision", w_dolby_under: "L'image ne peut être analysée qu'avec la sortie HDR10.",
    
     w_missing: "Non disponible sur ce boîtier", w_missing_under: "Ce système ne donne pas accès à l'image de la vidéo.",
     w_failed: "L'image ne peut pas être lue", w_failed_under: "Arrêtez la vidéo, puis relancez-la. Si cela ne suffit pas, redémarrez l'appareil.",
@@ -1013,7 +1015,7 @@
   }
 
   // ---- from Kodi
-  const WHY = { link: "w_link", wait: "w_wait", none: "w_none", restart: "w_restart", codec: "w_codec", profile: "w_profile", missing: "w_missing", failed: "w_failed" };
+  const WHY = { link: "w_link", wait: "w_wait", none: "w_none", restart: "w_restart", codec: "w_codec", profile: "w_profile", dolby: "w_dolby", missing: "w_missing", failed: "w_failed" };
   const BARE = ["missing"]; // nothing will come: that is told whatever there is on the view
   function why(state) {
     if (state === "ready" && found) { reasoned(null); return; }

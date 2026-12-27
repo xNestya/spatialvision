@@ -401,6 +401,13 @@ class Panel:
                 right -= 6
             return
         value, more = row["value"], row["more"]
+        if row.get("alone"):  # the processor's cores on a line of their own, from its left: as wide as it lets them be
+            each = min(19, (right - left) / len(row["cores"]))
+            for k, busy in enumerate(row["cores"]):
+                part.rounded(left + each * k, y - 12, each * 14 / 19, 24, 2, EMPTY)
+                if busy >= 2:
+                    part.rounded(left + each * k, y + 12 - 24 * busy / 100, each * 14 / 19, 24 * busy / 100, min(2, 12 * busy / 100), INK)
+            return
         if "bar" in row or "cores" in row:
             part.text(value, right, y, "b37", INK, "right")
             if "bar" in row:

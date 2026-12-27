@@ -2054,7 +2054,7 @@ msgstr "Akadozó"
 
 msgctxt "#32674"
 msgid "Playing"
-msgstr "Zajlik"
+msgstr "Folyamatban"
 
 msgctxt "#32679"
 msgid "%d frame dropped"
@@ -2711,3 +2711,51 @@ msgstr "Narancs a P3-hoz, bíbor a Rec.2020-hoz"
 msgctxt "#32909"
 msgid "The binaural view is shown while “Binaural rendering for headphones” is on in Kodi's audio settings"
 msgstr "A binaurális nézet akkor jelenik meg, ha a „Binaural rendering for headphones” be van kapcsolva a Kodi hangbeállításaiban"
+
+msgctxt "#32910"
+msgid "No HDR analysis in Dolby Vision. Use HDR10."
+msgstr "Nincs HDR-elemzés Dolby Visionben. Használj HDR10-et."
+
+msgctxt "#32963"
+msgid "Logo opacity"
+msgstr "Logó opacitása"
+
+msgctxt "#32964"
+msgid "The format's logo, at the top or on the picture"
+msgstr "A formátum logója, felül vagy a képen"
+
+msgctxt "#32965"
+msgid "Channel opacity"
+msgstr "Csatornák opacitása"
+
+msgctxt "#32966"
+msgid "The channel layout beside the logo, such as 7.1.4"
+msgstr "A logó melletti csatornakiosztás, például 7.1.4"
+
+msgctxt "#32967"
+msgid "Connection"
+msgstr "Kapcsolat"
+
+msgctxt "#32968"
+msgid "Min. link depth"
+msgstr "Min. link bit"
+
+msgctxt "#32969"
+msgid "HDR10"
+msgstr "HDR10"
+
+msgctxt "#32970"
+msgid "Added to the opacity of the 3D view and playback info while the picture is sent as HDR10, HDR10+ or HLG"
+msgstr "Hozzáadódik a 3D nézet és a lejátszási infó opacitásához, amikor a kép HDR10, HDR10+ vagy HLG formátumban megy ki"
+
+msgctxt "#32971"
+msgid "Dolby Vision"
+msgstr "Dolby Vision"
+
+msgctxt "#32972"
+msgid "Added to the opacity of the 3D view and playback info while the picture is sent as Dolby Vision"
+msgstr "Hozzáadódik a 3D nézet és a lejátszási infó opacitásához, amikor a kép Dolby Vision formátumban megy ki"
+
+msgctxt "#32973"
+msgid "Extra brightness in HDR"
+msgstr "Extra fényesség HDR-ben"

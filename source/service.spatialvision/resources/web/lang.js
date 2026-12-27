@@ -197,6 +197,7 @@ const Lang = (function () {
       news_interface: "Interface",
       news_web: "Web interface",
       news_fixes: "Fixes",
+      news_libreelec: "LibreELEC",
       playback: "Playback",
     },
     fr: {
@@ -377,6 +378,7 @@ const Lang = (function () {
       news_interface: "Interface",
       news_web: "Interface web",
       news_fixes: "Correctifs",
+      news_libreelec: "LibreELEC",
       playback: "Lecture",
     },
   }, OTHER_WORDS);

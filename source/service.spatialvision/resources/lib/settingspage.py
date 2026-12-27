@@ -24,7 +24,7 @@ import infosheet
 import layoutwindow  # its ACCENT, which the made-up film's windows are drawn with
 import pageshow
 import scene as s
-from colourwindow import HEAD_LOGO, VIEW_MARGIN, _Infos, _Paints, save
+from colourwindow import HEAD_LOGO, HEAD_WORDS, VIEW_MARGIN, _Infos, _Paints, save
 from menuwindow import _Sample as MenuSample
 from picturewindow import STEPS, Sample
 from settingsface import (
@@ -47,6 +47,7 @@ SCALE = 1.72  # the skin's pixels for each of the panel's
 PANEL = (round((VIEW_X + 1920 - s.PANEL_W * SCALE) / 2), 128)  # where the panel's corner is
 FILM = (VIEW_X + 44, 200, 928)  # the made-up film: left, top, width
 NOTE_Y = 772
+CHANNELS, WORDS_GAP = (0, 10, 80, 40), 18  # channels.png in the 3D view (tools/make_channels.py), and how far after the logo it begins
 PIECES = 20  # the preview's pictures, at the most
 LIVE = "live"  # in place of a file: that of the sounds, wherever it is
 
@@ -162,10 +163,14 @@ class _Preview:
         shape = s.logo_width(os.path.join(self._media, logo), HEAD_LOGO[3])
         if at == "inside":
             (x, y, wide, high), turn = s.logo_inside("dolby_atmos", shape / HEAD_LOGO[3])
-            found.append((logo, (left + x * k, top + y * k, wide * k, high * k), WHITE, turn))
+            found.append((logo, (left + x * k, top + y * k, wide * k, high * k), argb((255,) * 3, w.logo_opacity / 100.0), turn))
         found += self._live(live, left, top)
         if at == "top":
-            found.append((logo, (left + HEAD_LOGO[0] * k, top + HEAD_LOGO[1] * k, shape * k, HEAD_LOGO[3] * k), WHITE, 0.0))
+            found.append((logo, (left + HEAD_LOGO[0] * k, top + HEAD_LOGO[1] * k, shape * k, HEAD_LOGO[3] * k), argb((255,) * 3, w.logo_opacity / 100.0), 0.0))
+        if w.channels and at != "inside":  # on the picture surface, only a sound without objects has them beside its logo
+            x, y, wide, high = CHANNELS
+            x = HEAD_LOGO[0] + shape + WORDS_GAP if at == "top" else HEAD_WORDS[0]
+            found.append(("channels.png", (left + x * k, top + y * k, wide * k, high * k), argb((255,) * 3, w.channels_opacity / 100.0), 0.0))
         return found
 
     @staticmethod

@@ -2711,3 +2711,51 @@ msgstr ""
 msgctxt "#32909"
 msgid "The binaural view is shown while “Binaural rendering for headphones” is on in Kodi's audio settings"
 msgstr ""
+
+msgctxt "#32910"
+msgid "No HDR analysis in Dolby Vision. Use HDR10."
+msgstr ""
+
+msgctxt "#32963"
+msgid "Logo opacity"
+msgstr ""
+
+msgctxt "#32964"
+msgid "The format's logo, at the top or on the picture"
+msgstr ""
+
+msgctxt "#32965"
+msgid "Channel opacity"
+msgstr ""
+
+msgctxt "#32966"
+msgid "The channel layout beside the logo, such as 7.1.4"
+msgstr ""
+
+msgctxt "#32967"
+msgid "Connection"
+msgstr ""
+
+msgctxt "#32968"
+msgid "Min. link depth"
+msgstr ""
+
+msgctxt "#32969"
+msgid "HDR10"
+msgstr ""
+
+msgctxt "#32970"
+msgid "Added to the opacity of the 3D view and playback info while the picture is sent as HDR10, HDR10+ or HLG"
+msgstr ""
+
+msgctxt "#32971"
+msgid "Dolby Vision"
+msgstr ""
+
+msgctxt "#32972"
+msgid "Added to the opacity of the 3D view and playback info while the picture is sent as Dolby Vision"
+msgstr ""
+
+msgctxt "#32973"
+msgid "Extra brightness in HDR"
+msgstr ""

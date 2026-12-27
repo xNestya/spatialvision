@@ -27,7 +27,7 @@ FAILED = 4.0  # seconds without a picture after which the analysis leaves the vi
 AGAIN = 3.0  # seconds until its process is started once more, should it have stopped
 # Why there is nothing to see -> what is said: no video, one begun before the copy was asked for, one whose copy
 # cannot be had, Dolby Vision 5, the setting off, a box without what it takes.
-WHY = {"none": 32501, "restart": 32502, "codec": 32503, "profile": 32504, "missing": 32506, "failed": 32507}
+WHY = {"none": 32501, "restart": 32502, "codec": 32503, "profile": 32504, "dolby": 32910, "missing": 32506, "failed": 32507}
 
 
 def look_of(addon):
@@ -67,6 +67,11 @@ class Analysis:
         self._media, self._icon, self._log = media, icon, log
         self.available = capture.available()
         self.decoder = capture.Decoder(folder, log)
+        self.grabber, self._told_of, self._why_told = None, None, None
+        if capture.LIVE and self.available:  # Kodi's own picture, for the processes that measure it (livecapture.py)
+            import livecapture
+            self.grabber = livecapture.Grabber(log)
+            self.grabber.start()
         self.look, self.say, self.language = None, None, "en"
         self._look = None  # as the settings have it: self.look is what is shown
         self.shown = False  # over the video
@@ -183,6 +188,11 @@ class Analysis:
         if own["boxes"]:
             self._shown_as(own)
 
+    def again(self, everything):
+        """As it was, with the next video, though it was taken away from this one."""
+        self.shown, self.room_before, self.whole, self.own = True, False, everything, None
+        self._as_asked()
+
     def _shown_as(self, own):
         self.shown, self.room_before, self.whole, self.own, self._crowds = True, False, False, own, None
         self._as_asked()
@@ -218,6 +228,9 @@ class Analysis:
             if self._codec:  # else Kodi is still opening it
                 self._decoder = xbmc.getInfoLabel("Player.Process(videodecoder)")
                 self.facts = picturefacts.read(xbmc.getInfoLabel)
+                if capture.LIVE and path != self._told_of:  # once for each film: what a box says of itself is to be seen in the log
+                    self._told_of = path
+                    self._log("picture analysis (Kodi's own picture): facts=%s window=%s" % (self.facts, picturefacts.window(xbmc.getInfoLabel)))
 
     def timed(self):
         """Whether the windows over the video have something to show at its moment: tick() is then wanted every EACH seconds."""
@@ -254,6 +267,9 @@ class Analysis:
             self._draw(facts, held, at)
         elif (self.overlay or self.loan) and state != "ready":
             self._close()
+            if capture.LIVE and state in WHY and state != "none" and self._why_told != self.film:  # it began, then the video said what it is: say why it is gone
+                self._why_told = self.film
+                self.tell_why(state)
         elif self.overlay:
             self.overlay.counted(None)  # away from the film's window, there is none
             self.overlay.drawn(False)
@@ -333,6 +349,8 @@ class Analysis:
 
     def _lent(self, facts):
         """Has the video chip draw the picture, if it may; None if that is not known yet."""
+        if capture.LIVE:  # no video chip to lend: the picture is drawn from the copy
+            return False
         view, kind = self.look["view"], self.chip.kind(facts["curve"], "dovi" in facts)
         own = self.look["layout"] == "own" and view and self.look["room"]
         if self.look["layout"] != "full" and not own or own and self.layer.whole:  # with the 3D view, an upper layer is too much for the box
@@ -374,6 +392,8 @@ class Analysis:
         self.leave()
         self.layer.wait()
         self.decoder.want(False)
+        if self.grabber:
+            self.grabber.end()
 
 
 def icon(addon):

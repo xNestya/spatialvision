@@ -2956,7 +2956,7 @@ void main() {
         switchRow({ name: 32032, option: "only_objects", unders: [32372, 32373] }),
       ]],
     ],
-    binaural: () => [
+    binaural: () => option("kodi_binaural") === false ? [] : [
       [32567, [
         saidRow(32909), // nobody chooses it: it is there while Kodi plays for headphones
         choiceRow({ name: 32570, option: "binaural_look", values: [1, 2, 0], words: [32573, 32574, 32572], unders: [32576, 32577, 32575], pictures: DOME_PICTURES }),
@@ -2988,11 +2988,17 @@ void main() {
         switchRow({ name: 32047, option: "count", under: 32394 }),
         switchRow({ name: 32046, option: "logo", under: 32393 }),
         shownWhen("logo_inside", choiceRow({ name: 32557, option: "logo_inside", values: [false, true], words: [32549, 32550], unders: [32393, 32551] })),
+        shownWhen("logo_opacity", slideRow({ name: 32963, option: "logo_opacity", least: 0, most: 100, step: 5, text: percent, under: 32964 })),
         switchRow({ name: 32048, option: "channels", under: 32440 }),
+        shownWhen("channels_opacity", slideRow({ name: 32965, option: "channels_opacity", least: 0, most: 100, step: 5, text: percent, under: 32966 })),
       ]],
       [32667, [
         slideRow({ name: 32023, option: "infos_opacity", least: 0, most: 100, step: 5, text: percent, under: 32805 }),
       ]],
+      ...(option("live_box") === true ? [[32973, [ // LibreELEC on a PC alone: by frodo19
+        slideRow({ name: 32969, option: "hdr_extra", least: 0, most: 100, step: 5, text: percent, under: 32970 }),
+        slideRow({ name: 32971, option: "dv_extra", least: 0, most: 100, step: 5, text: percent, under: 32972 }),
+      ]]] : []),
     ],
     audio: () => [
       [32082, [
@@ -3010,6 +3016,7 @@ void main() {
   // the stands but in the high room (« Sur pieds »).
   const OPTION_WHEN = { seat_opacity: () => option("seat") !== 3, screen_opacity: () => option("screen") !== false,
     speaker_stands: () => option("room") === 2, logo_inside: () => option("logo") !== false,
+    logo_opacity: () => option("logo") !== false, channels_opacity: () => option("channels") !== false,
     binaural_headphones: () => option("binaural_headphones") !== false };
   const optionRows = []; // [the row, what shows it again]
   let optionsMade = "";
@@ -3035,6 +3042,8 @@ void main() {
     if (!fixed) return;
     for (const each of optionRows) each.fresh();
     document.querySelectorAll("[data-when]").forEach((row) => { row.hidden = !OPTION_WHEN[row.dataset.when](); });
+    const phones = document.querySelector('[data-open="binaural"]'); // no tab for it where Kodi has no such sound setting
+    if (phones) phones.hidden = option("kodi_binaural") === false;
   }
 
   // ---- another language chosen on this device (lang.js: the words of index.html are already in it): Kodi's

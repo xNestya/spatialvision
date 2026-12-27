@@ -8,6 +8,7 @@ No Kodi here, for the tests on a PC.
 
 import copy
 
+import capture
 import colours
 from colourwindow import (
     OPACITIES, SCREEN_STEPS, SEAT_STEPS, SIZES, BinauralChoice, HeatChoice, SceneChoice, WindowChoice,
@@ -21,6 +22,12 @@ from words import LANGUAGES, percent, sayer
 
 TABS = ("general", "speakers", "scene", "binaural", "heat", "window", "picture")
 TAB_WORD = {"speakers": 32362, "scene": 32031, "binaural": 32567, "heat": 32037, "window": 32030, "picture": 32454, "general": 32028}
+try:  # in Kodi, not in the tests on a PC: no tab for the headphones' view where Kodi has no such setting (viewer.Viewer._headphones())
+    import xbmcaddon
+    if not xbmcaddon.Addon("service.spatialvision").getSettingBool("kodi_binaural"):
+        TABS = tuple(name for name in TABS if name != "binaural")
+except Exception:  # noqa: BLE001 - all the tabs, then
+    pass
 OFFSETS = tuple(range(-500, 501, 5))  # the setting offset_ms
 PORTS = (1024, 65535)  # and web_port, from one to the other
 LOOKS = ("scene.sizes",)  # of two looks, neither of them is « off »: the first one is that of a new installation
@@ -169,7 +176,9 @@ class All:
             own = ["count"] + ["colour%d" % n for n in range(1, len(c.custom) + 1)] if c.palette == "custom" else []
             return [(32012, of("heat", "objects", "flat", "preview")), (32481, of("heat", "palette", *own)), (32669, of("general", "heat_original"))]
         if tab == "window":
-            return [(32848, of("window", "corner", "size", "edge")), (32849, of("window", "opacity", "room_opacity", "grid_opacity", "infos_opacity")),
+            return [(32848, of("window", "corner", "size", "edge")), (32849, of("window", "opacity", "room_opacity", "grid_opacity", *["logo_opacity"] * (self.window.logo != "none"),
+                                                                                                        *["channels_opacity"] * self.window.channels, "infos_opacity")),
+                    *[(32973, of("window", "hdr_extra", "dv_extra"))] * capture.LIVE,  # by frodo19: what goes out in HDR is dimmer there
                     (32029, of("window", "rounded", "logo", "channels"))]
         if tab == "picture":
             shown, tools = self._picture_rows("display"), self._picture_rows("tools")
@@ -234,7 +243,7 @@ class All:
             "scene.seat": (SEAT_STEPS, self.scene.seat), "scene.screen_opacity": (SCREEN_STEPS, self.scene.screen_opacity),
             "picture.opacity": (PICTURE_OPACITIES, self.picture.opacity), "picture.size": (PICTURE_SIZES, self.picture.size),
             "general.offset_ms": (OFFSETS, self.general.offset_ms),
-        }.get(row, (OPACITIES, getattr(part, name)) if row.startswith("window.") and name.endswith("opacity") else (None, None))
+        }.get(row, (OPACITIES, getattr(part, name)) if row.startswith("window.") and name.endswith(("opacity", "_extra")) else (None, None))
         return None if steps is None else steps.index(now) / (len(steps) - 1)
 
     def swatch(self, row):
@@ -280,6 +289,7 @@ class Said:
                        "window": _WindowWords(say), "picture": _PictureWords(say), "menu": _MenuWords(say), "general": _OptionWords(say)}
         # Shorter where the title over it says the rest, or the row it belongs to
         self._names = {"window.opacity": 32872, "window.room_opacity": 32363, "window.grid_opacity": 32627, "window.infos_opacity": 32667,
+                       "window.logo_opacity": 32046, "window.channels_opacity": 32727,
                        "scene.seat": 32849, "scene.screen_opacity": 32849, "binaural.headphones": 32000, "binaural.listener": 32884, "picture.opacity": 32849, "menu.corners": 32383}
 
     def row(self, c, row):

@@ -23,6 +23,7 @@ import threading
 import time
 import zlib
 
+import capture
 import colours
 import dome
 import heat
@@ -442,7 +443,8 @@ class WindowChoice:
     « Infos de lecture » is, shown in place of the 3D view while its row is chosen."""
 
     def __init__(self, corner="bottomright", size=100, opacity=90, rounded=False, logo="top", scene=None,
-                 room_opacity=0, channels=True, edge=False, grid_opacity=100, infos_opacity=90):
+                 room_opacity=0, channels=True, edge=False, grid_opacity=100, infos_opacity=90,
+                 logo_opacity=100, channels_opacity=100, hdr_extra=0, dv_extra=0):
         self.corner = corner if corner in CORNERS else CORNERS[0]
         self.size = _slide(SIZES, size, 0)
         self.edge = bool(edge)
@@ -450,6 +452,10 @@ class WindowChoice:
         self.room_opacity = _slide(OPACITIES, room_opacity, 0)
         self.grid_opacity = _slide(OPACITIES, grid_opacity, 0)
         self.infos_opacity = _slide(OPACITIES, infos_opacity, 0)
+        self.logo_opacity = _slide(OPACITIES, logo_opacity, 0)  # the format's logo (« Logo opacity »)
+        self.channels_opacity = _slide(OPACITIES, channels_opacity, 0)  # the channels beside it (« Channels opacity »)
+        self.hdr_extra = _slide(OPACITIES, hdr_extra, 0)  # added to the opacities while HDR10 goes out
+        self.dv_extra = _slide(OPACITIES, dv_extra, 0)  # and while Dolby Vision does
         self.rounded, self.channels = bool(rounded), bool(channels)
         self.logo = logo if logo in LOGOS else LOGOS[0]
         self.scene = scene or SceneChoice()
@@ -462,26 +468,28 @@ class WindowChoice:
         return cls(CORNERS[corner] if 0 <= corner < len(CORNERS) else CORNERS[0], addon.getSettingInt("size"),
                    addon.getSettingInt("opacity"), addon.getSettingBool("rounded"), logo,
                    SceneChoice.read(addon), addon.getSettingInt("room_opacity"), addon.getSettingBool("channels"),
-                   addon.getSettingBool("room_edge"), addon.getSettingInt("grid_opacity"), addon.getSettingInt("infos_opacity"))
+                   addon.getSettingBool("room_edge"), addon.getSettingInt("grid_opacity"), addon.getSettingInt("infos_opacity"),
+                   addon.getSettingInt("logo_opacity"), addon.getSettingInt("channels_opacity"), addon.getSettingInt("hdr_extra"), addon.getSettingInt("dv_extra"))
 
     def settings(self):
         kept = {"corner": ("Int", CORNERS.index(self.corner)), "size": ("Int", self.size), "room_edge": ("Bool", self.edge),
                 "opacity": ("Int", self.opacity), "room_opacity": ("Int", self.room_opacity),
                 "grid_opacity": ("Int", self.grid_opacity), "rounded": ("Bool", self.rounded),
-                "logo": ("Bool", self.logo != "none"), "channels": ("Bool", self.channels), "infos_opacity": ("Int", self.infos_opacity)}
+                "logo": ("Bool", self.logo != "none"), "channels": ("Bool", self.channels), "infos_opacity": ("Int", self.infos_opacity),
+                "logo_opacity": ("Int", self.logo_opacity), "channels_opacity": ("Int", self.channels_opacity), "hdr_extra": ("Int", self.hdr_extra), "dv_extra": ("Int", self.dv_extra)}
         if self.logo != "none":  # without it, where it was stays
             kept["logo_inside"] = ("Bool", self.logo == "inside")
         return kept
 
     def rows(self):
-        return ["corner", "size", "edge", "opacity", "room_opacity", "grid_opacity", "rounded", "logo", "channels", "infos_opacity"]
+        return ["corner", "size", "edge", "opacity", "room_opacity", "grid_opacity", "rounded", "logo", "logo_opacity", "channels", "channels_opacity", "infos_opacity"] + (["hdr_extra", "dv_extra"] if capture.LIVE else [])
 
     def step(self, row, way):
         if row == "corner":
             self.corner = _next(CORNERS, self.corner, way)
         elif row == "size":
             self.size = _slide(SIZES, self.size, way)
-        elif row in ("opacity", "room_opacity", "grid_opacity", "infos_opacity"):
+        elif row in ("opacity", "room_opacity", "grid_opacity", "infos_opacity", "logo_opacity", "channels_opacity", "hdr_extra", "dv_extra"):
             setattr(self, row, _slide(OPACITIES, getattr(self, row), way))
         elif row == "logo":
             self.logo = _next(LOGOS, self.logo, way)
@@ -705,8 +713,16 @@ class _WindowWords:
             return say(32544), say(32438 if c.edge else 32546), say(32548 if c.edge else 32547), None
         if row == "grid_opacity":
             return say(32553), percent(say, c.grid_opacity), say(32555), None
+        if row == "logo_opacity":
+            return say(32963), percent(say, c.logo_opacity), say(32964), None
+        if row == "channels_opacity":
+            return say(32965), percent(say, c.channels_opacity), say(32966), None
         if row == "infos_opacity":
             return say(32804), percent(say, c.infos_opacity), say(32805), None
+        if row == "hdr_extra":
+            return say(32969), percent(say, c.hdr_extra), say(32970), None
+        if row == "dv_extra":
+            return say(32971), percent(say, c.dv_extra), say(32972), None
         if row == "rounded":
             return say(32383), say(32384 if c.rounded else 32385), say(32391 if c.rounded else 32392), None
         if row == "channels":
@@ -1329,8 +1345,8 @@ def window_room(choice, layout, look, lines, say, wave=True, logo_wide=HEAD_LOGO
                    stem=each.file in VIEW_STEMS)
             if each.file == "screen.png" and surface():  # the logo on it, behind all the rest
                 box, turn = logo_inside("dolby_atmos", logo_wide / HEAD_LOGO[3])
-                placed("logo_dolby_atmos.png", box, lambda c: "0xFFFFFFFF", "logoin", turn=turn)
-        placed("logo_dolby_atmos.png", HEAD_LOGO[:2] + (logo_wide, HEAD_LOGO[3]), lambda c: "0xFFFFFFFF", "logo")
+                placed("logo_dolby_atmos.png", box, lambda c: _argb(WHITE, c.logo_opacity / 100.0), "logoin", turn=turn)
+        placed("logo_dolby_atmos.png", HEAD_LOGO[:2] + (logo_wide, HEAD_LOGO[3]), lambda c: _argb(WHITE, c.logo_opacity / 100.0), "logo")
 
         # On the row « Opacité des infos », that panel in its place, as infos.py has it over the video
         def told(file, rel, tint, part=None):

@@ -10,7 +10,6 @@ SOUND = ("scene", "heat")  # in the room, or around the head while Kodi plays fo
 PICTURE = {"hdr": "heat", "wide": "wide", "tools": None, "board": "heat"}  # -> what they show of the picture (scopes.VIEWS); the last, as chosen
 INFOS = ("playback",)  # infos.py
 MODULES = SOUND + tuple(PICTURE) + INFOS
-LEFT = "tools", "board", *INFOS  # those the key that goes back takes away, before it does anything to the video (remotekey.Above)
 WORDS = {"scene": 32615, "heat": 32614, "hdr": 32455, "wide": 32456, "tools": 32607, "board": 32610, "playback": 32667}
 SHORT = dict(WORDS, heat=32037, hdr=32037, playback=32665)  # in the menu itself, where « Audio », « HDR » or « Infos » is written over them
 SECTIONS = ((32616, SOUND), (32617, tuple(PICTURE)), (32664, INFOS))

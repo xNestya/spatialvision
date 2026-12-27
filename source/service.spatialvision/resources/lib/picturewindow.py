@@ -292,7 +292,7 @@ class Sample:
 
                 with open(os.path.join(self._from, "picture_sample.bin"), "rb") as file:
                     points = zlib.decompress(file.read())
-                self._media, self._tables = scopes.load(self._from), analysis.Tables("pq", capture.MATRIX)
+                self._media, self._tables = scopes.load(self._from), analysis.Tables("pq", capture.SAMPLE)
                 film = analysis.Picture(points, WIDE, HIGH, self._tables)
                 self._found = film.measure(True)
                 self._film = film

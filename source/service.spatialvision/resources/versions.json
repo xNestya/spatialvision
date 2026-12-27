@@ -1,6 +1,147 @@
 {
   "versions": [
     {
+      "version": "1.1.1",
+      "date": "2026-12-27",
+      "notes": [
+        {
+          "section": "interface",
+          "en": [
+            "The Back button closes any view without stopping the video",
+            "With “Keep the last choice”, a view closed just before leaving the video comes back with the next one",
+            "Adjustable opacity for the format logo and the channel layout, in Kodi and on the web interface",
+            "Format logo placed higher on the picture",
+            "Channel layout shown in the preview of the settings",
+            "Binaural tab hidden where Kodi has no such option"
+          ],
+          "fr": [
+            "La touche Retour ferme toutes les vues sans arrêter la vidéo",
+            "Avec « Garder le dernier choix », une vue fermée juste avant de quitter la vidéo revient à la lecture suivante",
+            "Opacité réglable pour le logo du format et la disposition des canaux, dans Kodi et sur l'interface web",
+            "Logo du format placé plus haut sur l'image",
+            "Disposition des canaux visible dans l'aperçu des réglages",
+            "Onglet Binaural masqué lorsque Kodi ne propose pas cette option"
+          ],
+          "de": [
+            "Die Zurück-Taste schließt jede Ansicht, ohne das Video zu stoppen",
+            "Mit „Letzte Auswahl merken“ kehrt eine kurz vor dem Verlassen des Videos geschlossene Ansicht beim nächsten zurück",
+            "Einstellbare Deckkraft für Formatlogo und Kanalkonfiguration, in Kodi und in der Weboberfläche",
+            "Formatlogo auf dem Bild weiter oben platziert",
+            "Kanalkonfiguration in der Vorschau der Einstellungen sichtbar",
+            "Tab „Binaural“ ausgeblendet, wenn Kodi diese Option nicht bietet"
+          ],
+          "es": [
+            "El botón Atrás cierra cualquier vista sin detener el vídeo",
+            "Con «Recordar la elección», una vista cerrada justo antes de salir del vídeo vuelve con el siguiente",
+            "Opacidad ajustable del logo del formato y de la disposición de canales, en Kodi y en la interfaz web",
+            "Logo del formato situado más arriba en la imagen",
+            "Disposición de canales visible en la vista previa de los ajustes",
+            "Pestaña Binaural oculta si Kodi no ofrece esa opción"
+          ],
+          "it": [
+            "Il tasto Indietro chiude qualsiasi vista senza fermare il video",
+            "Con «Ricorda l'ultima scelta», una vista chiusa poco prima di uscire dal video ritorna con quello successivo",
+            "Opacità regolabile per il logo del formato e la disposizione dei canali, in Kodi e nell'interfaccia web",
+            "Logo del formato posizionato più in alto sull'immagine",
+            "Disposizione dei canali visibile nell'anteprima delle impostazioni",
+            "Scheda Binaurale nascosta se Kodi non offre questa opzione"
+          ],
+          "hu": [
+            "A Vissza gomb bármelyik nézetet bezárja a videó leállítása nélkül",
+            "Az „Állapot megőrzése” beállítással a videó elhagyása előtt bezárt nézet a következő videónál visszatér",
+            "Állítható opacitás a formátumlogóhoz és a csatornakiosztáshoz, a Kodiban és a webes felületen",
+            "A formátumlogó magasabban látható a képen",
+            "A csatornakiosztás a beállítások előnézetében is látható",
+            "A Binaurális lap rejtve marad, ha a Kodi nem kínálja ezt a lehetőséget"
+          ]
+        },
+        {
+          "section": "fixes",
+          "en": [
+            "View selector: no more flicker when moving between the variants of a view",
+            "Hungarian: one wording corrected"
+          ],
+          "fr": [
+            "Sélecteur de vues : plus de scintillement en parcourant les variantes d'une vue",
+            "Hongrois : un terme corrigé"
+          ],
+          "de": [
+            "Ansichtsauswahl: kein Flackern mehr beim Wechseln zwischen den Varianten einer Ansicht",
+            "Ungarisch: eine Bezeichnung korrigiert"
+          ],
+          "es": [
+            "Selector de vistas: sin parpadeo al recorrer las variantes de una vista",
+            "Húngaro: un término corregido"
+          ],
+          "it": [
+            "Selettore viste: niente più sfarfallio passando tra le varianti di una vista",
+            "Ungherese: un termine corretto"
+          ],
+          "hu": [
+            "Nézetválasztó: nincs több villódzás egy nézet változatai közötti váltáskor",
+            "Magyar: egy kifejezés javítva"
+          ]
+        },
+        {
+          "section": "libreelec",
+          "en": [
+            "HDR analysis of HDR10, HDR10+, SDR and Dolby Vision converted to HDR10",
+            "Message shown when Dolby Vision output prevents the HDR analysis",
+            "Optional extra brightness for the 3D view and playback info in HDR10 and Dolby Vision",
+            "More complete playback info: Dolby Vision and HDR10 metadata, connection, bitrate and dropped frames, where Kodi provides them",
+            "Processor cores shown on a line of their own",
+            "Fix: hardware decoding is now recognised in the playback info",
+            "Fix: data that Kodi does not provide no longer appears under its internal name"
+          ],
+          "fr": [
+            "Analyse HDR du HDR10, du HDR10+, du SDR et du Dolby Vision converti en HDR10",
+            "Message affiché lorsque la sortie Dolby Vision empêche l'analyse HDR",
+            "Luminosité supplémentaire, en option, pour la vue 3D et les infos de lecture en HDR10 et en Dolby Vision",
+            "Infos de lecture plus complètes : métadonnées Dolby Vision et HDR10, connexion, débit et images perdues, lorsque Kodi les fournit",
+            "Cœurs du processeur affichés sur une ligne dédiée",
+            "Correctif : le décodage matériel est désormais reconnu dans les infos de lecture",
+            "Correctif : les données que Kodi ne fournit pas n'apparaissent plus sous leur nom interne"
+          ],
+          "de": [
+            "HDR-Analyse für HDR10, HDR10+, SDR und in HDR10 umgewandeltes Dolby Vision",
+            "Hinweis, wenn die Ausgabe in Dolby Vision die HDR-Analyse verhindert",
+            "Optionale zusätzliche Helligkeit für 3D-Ansicht und Wiedergabeinfos in HDR10 und Dolby Vision",
+            "Ausführlichere Wiedergabeinfos: Dolby-Vision- und HDR10-Metadaten, Verbindung, Bitrate und verlorene Bilder, sofern Kodi sie liefert",
+            "Prozessorkerne in einer eigenen Zeile",
+            "Behoben: Hardware-Decodierung wird in den Wiedergabeinfos jetzt erkannt",
+            "Behoben: Daten, die Kodi nicht liefert, erscheinen nicht mehr unter ihrem internen Namen"
+          ],
+          "es": [
+            "Análisis HDR de HDR10, HDR10+, SDR y Dolby Vision convertido a HDR10",
+            "Mensaje cuando la salida en Dolby Vision impide el análisis HDR",
+            "Brillo adicional opcional para la vista 3D y la información de reproducción en HDR10 y Dolby Vision",
+            "Información de reproducción más completa: metadatos Dolby Vision y HDR10, conexión, tasa de bits y fotogramas perdidos, si Kodi los proporciona",
+            "Núcleos del procesador en una línea propia",
+            "Corrección: la información de reproducción ahora reconoce la decodificación por hardware",
+            "Corrección: los datos que Kodi no proporciona ya no aparecen con su nombre interno"
+          ],
+          "it": [
+            "Analisi HDR di HDR10, HDR10+, SDR e Dolby Vision convertito in HDR10",
+            "Messaggio quando l'uscita in Dolby Vision impedisce l'analisi HDR",
+            "Luminosità aggiuntiva opzionale per la vista 3D e le informazioni di riproduzione in HDR10 e Dolby Vision",
+            "Informazioni di riproduzione più complete: metadati Dolby Vision e HDR10, connessione, bitrate e fotogrammi persi, se Kodi li fornisce",
+            "Core del processore su una riga dedicata",
+            "Correzione: la decodifica hardware ora viene riconosciuta nelle informazioni di riproduzione",
+            "Correzione: i dati che Kodi non fornisce non appaiono più con il loro nome interno"
+          ],
+          "hu": [
+            "HDR-elemzés HDR10, HDR10+, SDR és HDR10-re alakított Dolby Vision esetén",
+            "Üzenet jelzi, ha a Dolby Vision-kimenet miatt nem lehetséges a HDR-elemzés",
+            "Választható extra fényesség a 3D nézethez és a lejátszási infóhoz HDR10 és Dolby Vision esetén",
+            "Részletesebb lejátszási infó: Dolby Vision- és HDR10-metaadatok, kapcsolat, bitráta és eldobott képkockák, ha a Kodi megadja őket",
+            "A processzormagok külön sorban láthatók",
+            "Javítás: a lejátszási infó már felismeri a hardveres dekódolást",
+            "Javítás: a Kodi által nem megadott adatok már nem a belső nevükkel jelennek meg"
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.1.0",
       "date": "2026-12-27",
       "notes": [

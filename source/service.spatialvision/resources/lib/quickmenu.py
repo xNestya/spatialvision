@@ -30,6 +30,9 @@ UP_MARK, OFF = (24, 13), 19
 SETTINGS, BOTTOM = "settings", 1044  # where the down key goes: how far down the middle of its mark is, below all the pictures
 SOFT, DIM, BRIGHT, RULE = "0xFFC9CDD8", "0xFF9AA1B1", "0xFFFFFFFF", "0x24FFFFFF"
 OPENS, APPEARS = ("WindowOpen", "effect=fade start=0 end=100 time=160"), ("visible", "effect=fade start=0 end=100 time=120")
+# The same for what changes in the panel from one picture to the next, the frame and the names: only as the panel opens, else they would
+# go and come back at each move.
+AT_FIRST = APPEARS[0], "%s condition=%s" % (APPEARS[1], CONDITION % "new")
 IDLE = 10.0  # seconds without a key after which it goes away
 LOST = 60.0  # and after which one said to be open is no more
 HELD = 0.4  # and between two presses at least: sooner, it is the same one, of a key that repeats itself while it is held
@@ -149,7 +152,7 @@ def window(media, told):
             super().__init__()  # drawn on 1280 x 720, whatever the screen
             self.offered, self.focus, self.chosen, self.touched = [name for name in views if "-" not in name], focus, None, time.monotonic()
             self.inside = None  # which of the kinds the remote is on, once the panel is open
-            self.home, made = xbmcgui.Window(HOME), []
+            self.home, made, moving = xbmcgui.Window(HOME), [], []
             part = 1 / 1.5
 
             def image(file, x, y, wide, high, colour="0xFFFFFFFF"):
@@ -186,22 +189,24 @@ def window(media, told):
                 for each, (x, first) in zip(kinds[name], corners):
                     file, words = views[each]
                     image(file, x, first, *SMALL).setVisibleCondition(opened)
-                    image(around, x - FAR, first - FAR, SMALL[0] + 2 * FAR, SMALL[1] + 2 * FAR, colour).setVisibleCondition(CONDITION % _mark(each))
+                    moving.append(image(around, x - FAR, first - FAR, SMALL[0] + 2 * FAR, SMALL[1] + 2 * FAR, colour))
+                    moving[-1].setVisibleCondition(CONDITION % _mark(each))
                     if each == last[name]:
                         image("menu_tick.png", x + SMALL[0] - TICK - EDGE, first + EDGE, TICK, TICK).setVisibleCondition(opened)
                     for hue, condition in ((SOFT, opened + " + !" + CONDITION % _mark(each)), (BRIGHT, CONDITION % _mark(each))):
-                        label(words, x - APART / 2 + 2, first + SMALL[1] + 27, SMALL[0] + APART - 4, hue, 0x6).setVisibleCondition(condition)
+                        moving.append(label(words, x - APART / 2 + 2, first + SMALL[1] + 27, SMALL[0] + APART - 4, hue, 0x6))
+                        moving[-1].setVisibleCondition(condition)
                 middle = tiles[name] + (wide - EDGE - UP_MARK[0] / 2 if name == modules.OWN else wide / 2)  # its section's words are over it
                 image("menu_up.png", middle - UP_MARK[0] / 2, top - OFF - UP_MARK[1], *UP_MARK).setVisibleCondition(CONDITION % (name + "_tile"))
             for k, control in enumerate(made):
-                control.setAnimations([OPENS] if k < closed else [OPENS, APPEARS])
+                control.setAnimations([OPENS] if k < closed else [OPENS, AT_FIRST if control in moving else APPEARS])
             self.addControls(made)
             self.point()
 
-        def point(self):
+        def point(self, new=False):
             """What is seen by where the remote is: CONDITION with the view; with it and "_tile", or "_open" once its panel is;
-            with the kind there."""
-            self.home.setProperty(ON, "_%s_%s_" % (self.focus, "open_" + _mark(self.inside) if self.inside else "tile"))
+            with the kind there; with "_new" as the panel opens."""
+            self.home.setProperty(ON, "_%s_%s_%s" % (self.focus, "open_" + _mark(self.inside) if self.inside else "tile", "new_" if new else ""))
 
         def onAction(self, action):
             code, self.touched = action.getId(), time.monotonic()
@@ -214,7 +219,7 @@ def window(media, told):
                 self.point()
             elif code == UP and not self.inside and self.focus in kinds:
                 self.inside = last[self.focus]
-                self.point()
+                self.point(new=True)
             elif code in (UP, DOWN) and self.inside:  # to its other row if there is one there, else out by the bottom
                 among = kinds[self.focus]
                 at, row = among.index(self.inside), across(len(among))

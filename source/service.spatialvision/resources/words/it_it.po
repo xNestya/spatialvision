@@ -2711,3 +2711,51 @@ msgstr "Arancione per il P3, magenta per il Rec.2020"
 msgctxt "#32909"
 msgid "The binaural view is shown while “Binaural rendering for headphones” is on in Kodi's audio settings"
 msgstr "La vista binaurale appare quando «Binaural rendering for headphones» è attivo nelle impostazioni audio di Kodi"
+
+msgctxt "#32910"
+msgid "No HDR analysis in Dolby Vision. Use HDR10."
+msgstr "Nessuna analisi HDR in Dolby Vision. Usare HDR10."
+
+msgctxt "#32963"
+msgid "Logo opacity"
+msgstr "Opacità logo"
+
+msgctxt "#32964"
+msgid "The format's logo, at the top or on the picture"
+msgstr "Il logo del formato, in alto o sull'immagine"
+
+msgctxt "#32965"
+msgid "Channel opacity"
+msgstr "Opacità canali"
+
+msgctxt "#32966"
+msgid "The channel layout beside the logo, such as 7.1.4"
+msgstr "La disposizione dei canali accanto al logo, ad esempio 7.1.4"
+
+msgctxt "#32967"
+msgid "Connection"
+msgstr "Connessione"
+
+msgctxt "#32968"
+msgid "Min. link depth"
+msgstr "Profondità min. del collegamento"
+
+msgctxt "#32969"
+msgid "HDR10"
+msgstr "HDR10"
+
+msgctxt "#32970"
+msgid "Added to the opacity of the 3D view and playback info while the picture is sent as HDR10, HDR10+ or HLG"
+msgstr "Si aggiunge all'opacità della vista 3D e delle info riproduzione con uscita HDR10, HDR10+ o HLG"
+
+msgctxt "#32971"
+msgid "Dolby Vision"
+msgstr "Dolby Vision"
+
+msgctxt "#32972"
+msgid "Added to the opacity of the 3D view and playback info while the picture is sent as Dolby Vision"
+msgstr "Si aggiunge all'opacità della vista 3D e delle info riproduzione con uscita Dolby Vision"
+
+msgctxt "#32973"
+msgid "Extra brightness in HDR"
+msgstr "Luminosità aggiuntiva in HDR"

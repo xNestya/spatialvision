@@ -897,7 +897,7 @@ const Menus = (() => {
       if (here) head.append(el("em", "", T("version_now")));
       if (each.date) { const [y, m, d] = String(each.date).split("-").map(Number); head.append(el("small", "", new Date(y, m - 1, d).toLocaleDateString(Lang.now(), { day: "numeric", month: "long", year: "numeric" }))); }
       card.className = "card version" + (here ? " now" : ""); card.textContent = ""; card.append(head);
-      for (const part of each.notes || []) { // general, sound, picture, interface, web, fixes: those there are
+      for (const part of each.notes || []) { // general, sound, picture, interface, web, fixes, libreelec: those there are
         const list = el("ul");
         for (const line of part[Lang.now()] || part.en || []) list.append(el("li", "", line));
         card.append(el("h4", "", T("news_" + part.section)), list);
