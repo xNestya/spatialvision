@@ -33,6 +33,13 @@ def of(text):
     return [name for name in MODULES if name in named] or [MODULES[0]]
 
 
+def kept(text):
+    """Those of the setting back_keeps, one's own views among them: the key that goes back does not take them away, it does what it does
+    without a view. All the others it does, any that a later version may bring too."""
+    named = text.split()
+    return [name for name in (OWN,) + MODULES if name in named]
+
+
 def sections(offered):
     """((a section's text, all it may have), ...) of the menu that offers those."""
     return (((OWN_VIEWS, (OWN,)),) if OWN in offered else ()) + SECTIONS

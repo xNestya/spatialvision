@@ -855,25 +855,34 @@ const Menus = (() => {
   settings.querySelectorAll("[data-icon]").forEach((b) => b.insertAdjacentHTML("afterbegin", Icons.svg(b.dataset.icon)));
   Page.on("settings", (name) => openSettings(name));
 
-  // « Sélecteur de vues »: which views the remote's key offers, and the shape of its pictures
+  // « Sélecteur de vues »: which views the remote's key offers, which of them the key that goes back closes, and the shape of its pictures
   const MENU = ["scene", "heat", "hdr", "wide", "tools", "board", "playback"];
   function showMenuPage() {
     const host = $("page-menu"), a = audio(), chosen = String(a.option("remote_menu") || "scene").split(" ").filter((n) => n), square = a.option("menu_square");
     host.textContent = "";
-    const card = el("div", "card"), note = el("p", "note", T("menu_note"));
-    card.append(el("h3", "", T("menu_views")), note);
+    const card = el("div", "card"), views = Page.fold("views"), back = Page.fold("back");
+    const turns = (text, on, turn) => {
+      const row = el("div", "switch live" + (on ? " on" : "")); row.tabIndex = 0; row.setAttribute("role", "switch"); row.setAttribute("aria-checked", String(on));
+      row.append(el("span", "", text), el("i"));
+      row.addEventListener("click", turn);
+      row.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); turn(); } });
+      return row;
+    };
+    views.say(T("menu_views"), Page.many("views", MENU.filter((n) => chosen.includes(n)).length, MENU.length)); views.box.append(el("p", "note", T("menu_note")));
     for (const name of MENU) {
-      const row = el("div", "switch live" + (chosen.includes(name) ? " on" : "")); row.tabIndex = 0; row.setAttribute("role", "switch"); row.setAttribute("aria-checked", String(chosen.includes(name)));
-      row.append(el("span", "", showName(name)), el("i"));
-      const turn = () => {
+      views.box.append(turns(showName(name), chosen.includes(name), () => {
         const next = MENU.filter((n) => (n === name ? !chosen.includes(name) : chosen.includes(n))), others = chosen.filter((n) => !MENU.includes(n));
         if (!next.length) { Page.say(T("menu_one")); return; }
         a.ask({ remote_menu: next.concat(others).join(" ") });
-      };
-      row.addEventListener("click", turn);
-      row.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); turn(); } });
-      card.append(row);
+      }));
     }
+    const keeps = String(a.option("back_keeps") || "").split(" "), all = ["own", ...MENU]; // the setting has those it does not close
+    const there = all.filter((n) => (n === "own" ? mine().some((v) => v.menu) : chosen.includes(n)));
+    back.say(T("menu_back"), Page.many("views", there.filter((n) => !keeps.includes(n)).length, there.length)); back.box.append(el("p", "note", T("menu_back_note")));
+    for (const name of there) {
+      back.box.append(turns(name === "own" ? T("my_views") : showName(name), !keeps.includes(name), () => a.ask({ back_keeps: all.filter((n) => keeps.includes(n) !== (n === name)).join(" ") })));
+    }
+    card.append(views.head, views.box, back.head, back.box);
     const shape = el("div", "card"), pick = el("div", "row pick"), seg = el("div", "seg");
     for (const [value, word] of [[false, "rounded"], [true, "square"]]) { const b = el("button", square === value ? "on" : "", T(word)); b.type = "button"; b.addEventListener("click", () => a.ask({ menu_square: value })); seg.append(b); }
     pick.append(seg); shape.append(el("h3", "", T("menu_shape")), pick);

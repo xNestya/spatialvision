@@ -661,7 +661,7 @@ class Hub:
         weighed = self.heat_scene(scene) if self.info.get("binaural") else scene  # there are no speakers: the film's own channels
         if weighed.weighed < times[-1]:
             weighed.weigh(times[-1])
-        moving = self.info.get("marks") == "moving"
+        moving, tones = self.info.get("marks") == "moving", s.by_level(self.info.get("balls"))  # how loud each is, for its colour
         ways = {}
         ears = [None] * count
         if self.info.get("binaural"):
@@ -674,17 +674,20 @@ class Hub:
                     scene.lights(index, first, STEP, count),
                     scene.stirs(index, first, STEP, count) if moving else None,
                     scene.jumps(index, first, times[-1] + 2 * STEP),
+                    scene.levels(index, times) if tones else None,
                 )
         told = []
         for k, when in enumerate(times):
             seen, jumps = [], []
-            for index, (places, lights, stirs, put) in sorted(ways.items()):
+            for index, (places, lights, stirs, put, levels) in sorted(ways.items()):
                 place, light = places[k], lights[k][0]
                 if place is None or light <= 0.0:
                     continue
                 one = [index, round(place[0], 4), round(place[1], 4), round(place[2], 4), round(light, 3)]
                 if stirs:
                     one.append(round(stirs[k], 2))
+                if levels:
+                    one += [0.0] * (6 - len(one)) + [round(levels[k], 1)]
                 seen.append(one)
                 # Put elsewhere at once before the next moment: the page does not draw it on its way
                 # there, as the TV does not.
@@ -699,7 +702,7 @@ class Hub:
             if ears[k]:
                 moment["h"] = ears[k]
             if large:
-                moment["g"] = self._large(scene, large, when, {index: (lights[k][0], stirs[k] if stirs else 1.0) for index, (_, lights, stirs, _) in ways.items()})
+                moment["g"] = self._large(scene, large, when, {index: (lights[k][0], stirs[k] if stirs else 1.0) for index, (_, lights, stirs, *_) in ways.items()})
             told.append(moment)
         return told
 
@@ -719,6 +722,8 @@ class Hub:
             tone = swell.tone(middle[2] / scene.peak)
         mine = [(light * (1.0 - (1.0 - large.parts[index]) ** 2), stir) for index, (light, stir) in lights.items() if index in large.parts]
         numbers = (*middle, tone, max((light for light, _ in mine), default=0.0), max((stir for _, stir in mine), default=0.0), *globe[0], *globe[1:])
+        if s.by_level(self.info.get("balls")):
+            numbers += (large.level,)
         return [int(around), [round(number, 4) for number in numbers], [[index, round(part, 3)] for index, part in sorted(large.parts.items())]]
 
     # ---- for the pages that show a heat map
@@ -1457,6 +1462,15 @@ def _menu(value):
     return value
 
 
+def _keeps(value):
+    """Those the key that goes back does not take away, as the window writes them: none, some or all."""
+    import modules
+
+    if type(value) is not str or len(value) > 90 or " ".join(modules.kept(value)) != value:
+        raise ValueError("no such views")
+    return value
+
+
 def _whole_colours():
     """{setting of colours: what reads it and writes it out again, whole even when empty or not some}."""
     import colours as c
@@ -1464,6 +1478,7 @@ def _whole_colours():
     return {
         "ball_colours": lambda text: c.ball_written(*c.ball_setting(text)),
         "speaker_colours": lambda text: c.speaker_written(*c.speaker_setting(text)),
+        "ball_level_colours": lambda text: c.speaker_written(*c.speaker_setting(text)),
         "heat_custom": lambda text: c.written(c.numbers(text, 2, 4, c.HEAT_FIRST)),
         **{key: lambda text, first=first, least=least: c.speaker_written(*c.speaker_setting(text, first, least)) for key, first, least in c.LAYERS.values()},
     }
@@ -1480,6 +1495,7 @@ def _options():
         "seat": ("Int", _whole(0, 3)), "seat_opacity": ("Int", _whole(1, 100)),
         "screen": ("Bool", _switch), "screen_opacity": ("Int", _whole(1, 100)),
         "object_marks": ("Int", _whole(0, 2)), "only_objects": ("Bool", _switch), "speakers_always": ("Bool", _switch), "object_sizes": ("Bool", _switch),
+        "objects_by_level": ("Bool", _switch), "ball_level_colours": ("String", _colours(whole["ball_level_colours"])),  # « Couleur selon »
         "ball_colours": ("String", _colours(whole["ball_colours"])),
         "speaker_colours": ("String", _colours(whole["speaker_colours"])),
         # « Apparence de la fenêtre »
@@ -1499,10 +1515,11 @@ def _options():
         "binaural_headphones": ("Bool", _switch), "binaural_base_colours": ("String", _colours(whole["binaural_base_colours"])),
         "binaural_height_colours": ("String", _colours(whole["binaural_height_colours"])), "binaural_bass_colours": ("String", _colours(whole["binaural_bass_colours"])),
         "binaural_headphone_colours": ("String", _colours(whole["binaural_headphone_colours"])),
+        "binaural_objects_by_level": ("Bool", _switch), "binaural_object_colours": ("String", _colours(whole["binaural_object_colours"])),
         # « Couleur d'accentuation »: of what is chosen, in Kodi's windows and on the pages
         "accent": ("Int", _whole(0, 3)),
         # « Menu du raccourci »: the views the remote's key offers, and the corners of its pictures
-        "remote_menu": ("String", _menu), "menu_square": ("Bool", _switch),
+        "remote_menu": ("String", _menu), "menu_square": ("Bool", _switch), "back_keeps": ("String", _keeps),
         # The sound
         "offset_ms": ("Int", _whole(-500, 500, 5)), "prefer_truehd": ("Bool", _switch), "streamed": ("Bool", _switch), "read_twice": ("Bool", _switch),
         # The picture's analysis over the video (picture.py), which has its own page and settings
@@ -1533,7 +1550,7 @@ OPTION_WORDS = (
     32612, 32613, 32616, 32617, 32664, 32614, 32615, 32455, 32456, 32607, 32610, 32667, 32618, 32619, 32509, 32510, 32608, 32620, 32666,
     32622, 32623, 32037, 32665, 32034, 32035, 32040, 32042, 32625, 32626, 32621,
     32567, 32909, 32570, 32572, 32573, 32574, 32575, 32576, 32577, 32578, 32580, 32581, 32582, 32583, 32781, 32782, 32783, 32584, 32585,
-    32784, 32785, 32786, 32794, 32795, 32796, 32798, 32800, 32801, 32802, 32885, 32886,
+    32784, 32785, 32786, 32794, 32795, 32796, 32798, 32800, 32801, 32802, 32885, 32886, 32481, 32792, 32987, 32988, 32989, 32990, 32991,
 )
 
 

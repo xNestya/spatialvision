@@ -685,9 +685,11 @@ class Overlay(Panel):
         if index >= MAX_OBJECTS:
             return SPEAKER, front.until if front else when
         lit = front and front.is_lit(when)
-        if lit and (front.speed > MOVES or self._stirs(scene, index, when)):
+        light = scene.light(index, when)
+        # One whose colour tells how loud it is never stands still: its colour would.
+        if lit and (front.speed > MOVES or len(light) > 1 or self._stirs(scene, index, when)):
             return MOVING, front.until  # the one whose way runs out first
-        if not lit and scene.light(index, when)[0] > 0.0:
+        if not lit and light[0] > 0.0:
             return APPEARING, slot.due
         return OBJECT, slot.due
 
@@ -869,7 +871,7 @@ class Overlay(Panel):
             if bent < LEVEL_STEP * (steps - 1):
                 steps = max(2, int(bent / LEVEL_STEP + 1e-6) + 1)
         for _ in range(4):
-            legs, whole, kept = _legs(lights[:steps], *((SPEAKER_RISE, SPEAKER_OFF * self._loose) if is_speaker
+            legs, whole, kept = _legs(lights[:steps], *((SPEAKER_RISE, SPEAKER_OFF * self._loose) if is_speaker or len(lights[0]) > 1
                                                        else (LEVEL_RISE, LEVEL_OFF * self._loose)))
             way = self._way(scene, index, spare, when, lights[:kept], legs, whole, points, jumps)
             if way <= self._effects_most or kept <= 2:
@@ -878,9 +880,10 @@ class Overlay(Panel):
         lasts = LEVEL_STEP * max(1, kept - 1)  # then the next way begins
         if self._held:  # once all is known about this moment, nothing changes any more
             return float("inf") if told > 0.0 else when, True
-        # A colour never changes without the opacity.
+        # A colour never changes without the opacity, but that of an object whose colour tells how loud it is.
         lights = lights[:kept]
-        return when + lasts, not any(spare.lit) or len(points) == 1 and max(lights)[0] - min(lights)[0] < 0.01
+        still = all(max(each) - min(each) < 0.01 for each in list(zip(*lights))[:1 if is_speaker else None])
+        return when + lasts, not any(spare.lit) or len(points) == 1 and still
 
     def _way(self, scene, index, spare, when, lights, legs, whole, points, jumps):
         """Give the spare set its effects; the most any of its controls has."""
@@ -892,6 +895,9 @@ class Overlay(Panel):
         if is_speaker:
             tints = GREY, GREY
             points = points[:1]
+        elif len(lights[0]) > 1:  # its colour goes with its light, as a speaker's
+            tints, points = (GREY, GREY), [point for point in points if point[0] <= lasts + self._extra + 1e-6]
+            jumps = [jump for jump in jumps if jump <= points[-1][0]]
         else:
             # Its colour at the end of the light's way, and the way a little longer than that.
             then = min(points, key=lambda point: abs(point[0] - lasts))
@@ -912,7 +918,7 @@ class Overlay(Panel):
 
         def lit(opacity):
             """What goes with the ball: there whenever it is, or whenever it moves."""
-            same = [(opacity * stir * (light[0] > 0.0),) for light, stir in zip(lights, stirs)]
+            same = [(opacity * stir * (light[0] > 0.0), *(() if is_speaker else light[1:])) for light, stir in zip(lights, stirs)]
             return _fades(same, *_legs(same)[:2], tints) + recolour
 
         def there(opacity, tint=WHITE):

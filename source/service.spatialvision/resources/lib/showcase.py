@@ -73,6 +73,8 @@ FEW = (
     # And something quiet behind, along the wall.
     lambda p: ((-0.5 + 0.25 * math.sin(TAU * 2 * p), -0.72, 0.3), _wave(p, 2, -24.0, -10.0, 0.4)),
 )
+# Where their colours tell how loud they are, others with them, down to the quietest.
+GRADED = FEW + (OBJECTS[3], OBJECTS[4], OBJECTS[6])
 # And one that grows and gets smaller again (swell.py): shared out among points that move apart, each as loud as the others.
 GROWING = tuple((x, y, z) for x, y, z in ((0.0, 0.0, 0.0), (-0.52, 0.1, 0.05), (0.42, -0.2, 0.0), (0.0, -0.55, -0.1), (0.05, 0.5, 0.08), (0.0, 0.0, -0.45)))
 
@@ -122,15 +124,15 @@ def _highs(p):
 def events(sound, number):
     """The events of round `number`, as a decoder tells them: (time, kind, index, values), in order. `sound`: "flat",
     "tall": with the channels up high too, "objects", "whole": the objects and the bass's channel, as headphones have such a film, or
-    "few": that, with fewer objects and a sound that grows."""
+    "few": that, with fewer objects and a sound that grows, or "graded": with quieter ones too."""
     first, made = number * LOOP, []
-    objects, more = (FEW, GROWING) if sound == "few" else (OBJECTS, ())
+    objects, more = {"few": (FEW, GROWING), "graded": (GRADED, GROWING)}.get(sound, (OBJECTS, ()))
     told = CHANNELS if sound == "flat" else CHANNELS + HIGHS if sound == "tall" else [(None, None)] * (len(objects) + len(more))
     for index, (name, place) in enumerate(told):
         made.append((first, "meta", index, [1, name, 0, ""] if name else [0, "", 0, ""]))
         if place:
             made.append((first, "xyz", index, list(place)))
-    if sound in ("whole", "few"):
+    if sound in ("whole", "few", "graded"):
         made.append((first, "meta", len(told), [1, "LFE", 0, ""]))
     for step in range(round(LOOP / TICK)):
         when = first + step * TICK
@@ -141,7 +143,7 @@ def events(sound, number):
             continue
         for index, (place, level) in enumerate([where(part) for where in objects] + (_growing(part) if more else [])):
             made += [(when, "xyz", index, list(place)), (when, "level", index, [level])]
-        if sound in ("whole", "few"):
+        if sound in ("whole", "few", "graded"):
             made.append((when, "level", len(told), [_bass(part)]))
     return made
 
@@ -234,12 +236,12 @@ class DomeShow(_Told):
 
     def __init__(self, options):
         self._sheets = {}
-        s.set_ball_colours(options["balls"])
         self.set(options, STILL)
 
     def set(self, options, when=0.0):
         """Other options, from scene time `when` on."""
         self._options, self.where = options, options["dome"]
+        s.set_ball_colours(options["balls"])
         if options["sound"] != self._sound:
             self._begin(options["sound"], when)
             self._scene.whole = self._scene.mixed = options["sound"] == "whole"

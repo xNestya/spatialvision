@@ -204,9 +204,12 @@ class Settings:
         self.mixed = addon.getSettingBool("objects_original")  # « Mixage d'origine »: the objects where the film has them
         self.view = pick(VIEWS, "room_view")  # « Vue »: where the room is seen from, on the TV alone
         # The objects' colours from ear height to the ceiling, and those of the heat map (colourwindow.py).
-        self.balls = colours.ball_rgbs(*colours.ball_setting(addon.getSettingString("ball_colours")))
+        # Or by how loud they are (« Couleur selon »), and the same for the binaural view, below.
+        heights = colours.ball_setting(addon.getSettingString("ball_colours"))
         self.loudness = colours.loudness(*colours.speaker_setting(addon.getSettingString("speaker_colours")),
                                          stops=LOUDNESS_MADE)  # the speakers' colours as they light up
+        self.balls = colours.ball_look(addon.getSettingBool("objects_by_level"), heights, colours.speaker_setting(addon.getSettingString("ball_level_colours")),
+                                       self.loudness, LOUDNESS_MADE)
         self.only_objects = addon.getSettingBool("only_objects")
         self.grid = min(100, max(0, addon.getSettingInt("grid_opacity"))) / 100.0  # « Opacité du quadrillage »
         self.logo_opacity = min(100, max(0, addon.getSettingInt("logo_opacity"))) / 100.0  # of the format's logo
@@ -234,6 +237,7 @@ class Settings:
         self.dome_look = pick(dome.LOOKS, "binaural_look")
         # « Couleurs de la couche de base », « ... de la couche haute », « ... des basses », « ... du casque »
         self.dome_layers = colours.layers({name: colours.layer_setting(addon, name) for name in colours.LAYERS}, self.loudness, LOUDNESS_MADE)
+        self.dome_balls = self.dome_layers["objects"] if addon.getSettingBool("binaural_objects_by_level") else colours.ball_rgbs(*heights)
         self.headphones = addon.getSettingBool("binaural_headphones")  # « Casque »: the listener has them
         self.listener = min(100, max(0, addon.getSettingInt("binaural_listener"))) / 100.0
         self.offset = addon.getSettingInt("offset_ms") / 1000.0
@@ -242,6 +246,7 @@ class Settings:
         self.modules = addon.getSettingString("remote_menu")  # what the shortcut key offers (modules.py)
         self.own_view = addon.getSettingString("own_view")  # which of one's own it showed last (views.py)
         self.square = addon.getSettingBool("menu_square")  # and the corners of its menu
+        self.keeps = modules.kept(addon.getSettingString("back_keeps"))  # « Fermeture rapide »: those it does not take away
         self.accent = addon.getSettingInt("accent")
         self.picture_look = picture.look_of(addon)  # the picture's analysis: nothing to do with the rest
         self.board = pick(BOARDS, "board_view")  # what of the picture is in « Tableau de bord »
@@ -278,7 +283,7 @@ LOOKS = frozenset((
     "lines", "wave", "stands", "always",
     "object_lines", "sizes", "mixed", "view", "grid", "edge", "inside", "logo_opacity", "channels_opacity", "hdr_extra", "dv_extra",
     "balls", "loudness", "only_objects", "logo", "channels", "count", "heat", "flat_heat", "object_heat", "heat_colours",
-    "heat_custom", "heat_room", "dome", "dome_look", "dome_layers", "headphones", "listener", "layout", "tall",
+    "heat_custom", "heat_room", "dome", "dome_look", "dome_layers", "dome_balls", "headphones", "listener", "layout", "tall",
 ))
 
 
@@ -298,9 +303,9 @@ def _restarting(settings):
     last choice, which only counts when a video ends, those of the shortcut's menu, and those of the picture's
     analysis and of the playback info, which have their own windows, and how the view for headphones looks while it is not
     there. As read, before the viewer changes any."""
-    seen = dict(vars(settings), remember=None, picture=None, picture_look=None, board=None, infos_opacity=None, language=None, modules=None, own_view=None, square=None, accent=None,
+    seen = dict(vars(settings), remember=None, picture=None, picture_look=None, board=None, infos_opacity=None, language=None, modules=None, own_view=None, square=None, keeps=None, accent=None,
                 around=None, binaural=None)  # these two are told by "dome"
-    return seen if settings.dome else dict(seen, dome_look=None, dome_layers=None, headphones=None, listener=None)
+    return seen if settings.dome else dict(seen, dome_look=None, dome_layers=None, dome_balls=None, headphones=None, listener=None)
 
 
 def _has_objects(feeder):
@@ -832,10 +837,14 @@ class Viewer:
             self.over_at = at
         return at - max(self.over_at, self.picked_at) < ABOUT
 
+    def _goes_back(self):
+        """Whether the key that goes back is for it: not over a view that the settings have it leave there (« Fermeture rapide »)."""
+        return self._over() and self._module() not in self.settings.keeps
+
     def _leave_view(self):
         """The key that goes back, while a view is there."""
         self.keys.pressed(time.monotonic())
-        if self._over():
+        if self._goes_back():
             view = self._shown_view()
             self._pick(self._module(), "the key that goes back")
             self.went = [view, time.monotonic(), False]
@@ -1347,7 +1356,7 @@ class Viewer:
         self._offer()
         self._prepare_next()
         self._tell_play()
-        self.keys.look(self.player.isPlayingVideo(), time.monotonic(), self._over())
+        self.keys.look(self.player.isPlayingVideo(), time.monotonic(), self._goes_back())
         self._follow_stream()
         # Off the TV the room goes on for the pages that are open, if any, and for a while after it was
         # hidden by hand.
@@ -1818,7 +1827,7 @@ class Viewer:
             "seat_kind": self.settings.seat_kind,
             "room": room_told(self.settings.room, self.settings.frame, self.settings.tall),
             "screen": self.settings.screen,
-            "balls": [list(each) for each in self.settings.balls],  # from ear height to the ceiling
+            "balls": [list(each) for each in (self.settings.dome_balls if self.settings.dome else self.settings.balls)],  # from ear height to the ceiling, or quiet to loud
             "loudness": [[level, opacity, list(rgb)] for level, opacity, rgb in self.settings.loudness],
             "layout": self._layout_info(),
             "heat": {"on": self.settings.heat, "objects": self.settings.object_heat,
@@ -1935,27 +1944,28 @@ class Viewer:
 
     def _make_overlay(self):
         use_room(self.settings.room, self.settings.frame, self.settings.tall, self.settings.view)
-        set_ball_colours(self.settings.balls)
+        balls = self.settings.dome_balls if self._dome() else self.settings.balls
+        set_ball_colours(balls)
         set_speaker_colours(self.settings.loudness)
         self.scene.whole = bool(self._dome())  # there the fixed channels of an Atmos film are objects as the others
         if self.own_sound and not self.own_sound["box"]:
             st = self.settings
-            return BesideOverlay(st.media, self._view(), st.balls, st.loudness, log, look=self._heat(), offset=st.offset)
+            return BesideOverlay(st.media, self._view(), balls, st.loudness, log, look=self._heat(), offset=st.offset)
         if self._heat():
             st = self.settings
             if stageoverlay.failed:
                 return HeatOverlay(st.media, self._view(), self._heat(), self._heat_colours(), log, st.heat_room)
-            return HeatStageOverlay(st.media, self._view(), self._heat(), self._heat_colours(), st.balls, st.loudness, log,
+            return HeatStageOverlay(st.media, self._view(), self._heat(), self._heat_colours(), balls, st.loudness, log,
                                     room=st.heat_room, offset=st.offset)
         if self._dome():
             st = self.settings
-            return DomeOverlay(st.media, self._view(), st.dome_look, st.object_lines, st.balls, st.loudness, log, sizes=st.sizes,
+            return DomeOverlay(st.media, self._view(), st.dome_look, st.object_lines, balls, st.loudness, log, sizes=st.sizes,
                                offset=st.offset, layers=st.dome_layers)
         if not stageoverlay.failed:  # all that moves as one picture, by the graphics chip
             st = self.settings
             return StageOverlay(
                 st.media, self._view(), self._cubes(), st.lines, st.object_lines, st.wave, st.stands, st.always,
-                st.balls, st.loudness, log, alone=st.only_objects, high=self._sounds_high(), sizes=st.sizes, offset=st.offset)
+                balls, st.loudness, log, alone=st.only_objects, high=self._sounds_high(), sizes=st.sizes, offset=st.offset)
         return Overlay(
             self.settings.media, self._view(), self._cubes(), self.settings.lines,
             alone=self.settings.only_objects, object_lines=self.settings.object_lines, wave=self.settings.wave,

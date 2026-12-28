@@ -68,6 +68,14 @@
           </constraints>
           <control type="edit" format="string"/>
         </setting>
+        <setting id="back_keeps" type="string" label="32974">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
         <setting id="menu_square" type="boolean" label="32383">
           <level>4</level>
           <default>false</default>
@@ -258,6 +266,19 @@
           </dependencies>
           <control type="toggle"/>
         </setting>
+        <setting id="binaural_objects_by_level" type="boolean" label="32987">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
+        <setting id="binaural_object_colours" type="string" label="32321">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
         <setting id="binaural_headphone_colours" type="string" label="32795">
           <level>4</level>
           <default></default>
@@ -360,7 +381,20 @@
           </constraints>
           <control type="spinner" format="string"/>
         </setting>
+        <setting id="objects_by_level" type="boolean" label="32987">
+          <level>4</level>
+          <default>false</default>
+          <control type="toggle"/>
+        </setting>
         <setting id="ball_colours" type="string" label="32200">
+          <level>4</level>
+          <default></default>
+          <constraints>
+            <allowempty>true</allowempty>
+          </constraints>
+          <control type="edit" format="string"/>
+        </setting>
+        <setting id="ball_level_colours" type="string" label="32200">
           <level>4</level>
           <default></default>
           <constraints>

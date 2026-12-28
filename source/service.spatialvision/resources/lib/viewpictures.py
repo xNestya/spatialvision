@@ -177,6 +177,27 @@ def png(planes, round_):
                      part(b"IDAT", zlib.compress(rows, 6)), part(b"IEND", b"")))
 
 
+def _stamp(media):
+    """What the ready-made pictures are, in the names of those made of them; "" if none can be made."""
+    try:
+        told = os.stat(os.path.join(media, "views.bin"))
+        return "%d-%d-%d" % (MADE, told.st_size, told.st_mtime)
+    except OSError:
+        return ""
+
+
+def _name(stamp, view):
+    """(the name of a view's picture as it is now, what is in it)."""
+    boxes = views.boxes(view)
+    return "%s-%08x" % (view["id"], zlib.crc32(repr((stamp, boxes)).encode())), boxes
+
+
+def there(profile, media, view):
+    """[a view's picture, the one with square corners], "" for one that is not made: nothing is made here, nor taken away."""
+    paths = [os.path.join(profile, FOLDER, _name(_stamp(media), view)[0] + end) for end in (".png", "_square.png")]
+    return [path if os.path.exists(path) else "" for path in paths]
+
+
 class Pictures:
     """Those of the views there are, in a folder of the add-on's data."""
 
@@ -184,18 +205,11 @@ class Pictures:
         self._folder, self._media, self._log = os.path.join(profile, FOLDER), media, log
         self._lock, self._wanted, self._thread = threading.Lock(), {}, None
         self.files, self._square = {}, {}  # {a view's id: its picture's file}, of those made; whose name says which one it is
-        try:
-            told = os.stat(os.path.join(media, "views.bin"))
-            self._stamp = "%d-%d-%d" % (MADE, told.st_size, told.st_mtime)
-        except OSError:
-            self._stamp = ""  # none can be made
+        self._stamp = _stamp(media)  # "": none can be made
 
     def want(self, found):
         """Those of these views: made on the side if they are not there, the others taken away."""
-        wanted = {}
-        for view in found:
-            boxes = views.boxes(view)
-            wanted[view["id"]] = "%s-%08x" % (view["id"], zlib.crc32(repr((self._stamp, boxes)).encode())), boxes
+        wanted = {view["id"]: _name(self._stamp, view) for view in found}
         with self._lock:
             self._wanted = wanted
             self._look()

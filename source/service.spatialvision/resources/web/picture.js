@@ -13,7 +13,7 @@
   words("en", {
     p_render: "Rendering", real: "Real colours", solid: "Solid colours", p_real_under: "Colours beyond Rec.709 as they are, the rest in grey", p_solid_under: "Orange for P3, magenta for Rec.2020",
     p_view: "View", p_tools: "Tools",
-    p_windows: "Windows", p_ground: "Background", p_dark: "Dark grey", p_black: "Black", p_opacity: "Background opacity", p_edges: "Window edges", p_names: "Window names", 
+    p_windows: "Windows", p_ground: "Background", p_dark: "Dark grey", p_black: "Black", p_opacity: "Background opacity", p_size: "Size", p_edges: "Window edges", p_names: "Window names", 
       p_peak: "Peak marker", p_peak_inset: "With “Full picture” and “Dashboard”", 
     p_display: "Layout", p_inset: "Inset", p_whole: "Full picture", p_board: "Dashboard", p_inset_under: "Windows over part of the picture",
     p_whole_under: "The colours replace the whole picture", p_position: "Position", p_alone: "Tools only", p_together: "In a corner", p_grid: "Grid", p_grid_under: "Tap a window, then its new place",
@@ -40,7 +40,7 @@
   words("fr", {
     p_render: "Rendu", real: "Couleurs réelles", solid: "Couleurs unies", p_real_under: "Les couleurs hors du Rec.709 telles quelles, le reste en gris", p_solid_under: "Orange pour le P3, magenta pour le Rec.2020",
     p_view: "Vue", p_tools: "Outils",
-    p_windows: "Fenêtres", p_ground: "Fond", p_dark: "Gris foncé", p_black: "Noir", p_opacity: "Opacité du fond", p_edges: "Bords des fenêtres", p_names: "Noms des fenêtres", 
+    p_windows: "Fenêtres", p_ground: "Fond", p_dark: "Gris foncé", p_black: "Noir", p_opacity: "Opacité du fond", p_size: "Taille", p_edges: "Bords des fenêtres", p_names: "Noms des fenêtres", 
       p_peak: "Repère du pic", p_peak_inset: "Avec « Image entière » et « Tableau de bord »", 
     p_display: "Disposition", p_inset: "Vignette", p_whole: "Image entière", p_board: "Tableau de bord", p_inset_under: "Des fenêtres sur une partie de l'image",
     p_whole_under: "Les couleurs remplacent toute l'image", p_position: "Position", p_alone: "Outils seuls", p_together: "Dans un coin", p_grid: "Quadrillage", p_grid_under: "Touchez une fenêtre, puis sa nouvelle place",
@@ -1612,7 +1612,6 @@
       <div class="row flat" data-r="edges"><b data-w="p_edges"></b><button type="button" class="sw" role="switch"></button></div>
       <div class="row flat" data-r="names"><b data-w="p_names"></b><button type="button" class="sw" role="switch"></button></div>
       <div class="row flat" data-r="peak"><div><b data-w="p_peak"></b><small data-w="p_peak_inset"></small></div><button type="button" class="sw" role="switch"></button></div>
-      <h3 data-w="p_tools"></h3>
       <div class="row" data-r="tools"><div class="opts"></div></div>
       <div class="row" data-r="wave"><b data-w="wave"></b><small></small><div class="opts two"></div></div>
       <div class="row" data-r="cie"><b data-w="cie"></b><small></small><div class="opts two"></div></div>
@@ -1621,9 +1620,10 @@
       <div class="row" data-r="how"><b data-w="p_position"></b><div class="seg"></div></div>
       <div class="row" data-r="grid"><small data-w="p_grid_under"></small><div class="nine"></div></div>
       <div class="row" data-r="corner"><small></small><div class="four">${[3, 2, 1, 0].map((v) => `<button type="button" class="${CORNERS[v]}" data-value="${v}"></button>`).join("")}</div></div>
-      <div class="row" data-r="size"><b data-w="size"></b><output></output><input type="range" min="30" max="100" step="10"></div>`);
+      <div class="row" data-r="size"><b data-w="p_size"></b><output></output><input type="range" min="30" max="100" step="10"></div>`);
     const row = Object.fromEntries([...box.querySelectorAll("[data-r]")].map((e) => [e.dataset.r, e]));
-    panel = { box, row };
+    const tools = Page.fold("tools"); row.tools.before(tools.head, tools.box); tools.box.append(row.tools, row.wave, row.cie, row.curve);
+    panel = { box, row, tools };
     for (const b of row.corner.querySelectorAll("button")) b.addEventListener("click", () => change({ picture_corner: Number(b.dataset.value) }));
     for (const name of ["opacity", "size"]) {
       const slide = row[name].querySelector("input"), told = row[name].querySelector("output"), fill = () => { told.textContent = Lang.percent(Number(slide.value)); slide.style.setProperty("--at", (slide.value - slide.min) / (slide.max - slide.min)); };
@@ -1683,7 +1683,8 @@
     }
     for (const b of inside("corner", ".four").children) { const v = Number(b.dataset.value); pressed(b, v === option("picture_corner")); b.title = T("p_c" + v); b.setAttribute("aria-label", T("p_c" + v)); }
     if (told !== undefined && told !== 4) under("corner", T("p_c" + told));
-    for (const name of ["size", "opacity"]) { const slide = inside(name, "input"), value = option("picture_" + name); slide.setAttribute("aria-label", T(name === "size" ? "size" : "p_opacity")); if (value !== undefined && document.activeElement !== slide) { slide.value = value; slide.fill(); } }
+    for (const name of ["size", "opacity"]) { const slide = inside(name, "input"), value = option("picture_" + name); slide.setAttribute("aria-label", T("p_" + name)); if (value !== undefined && document.activeElement !== slide) { slide.value = value; slide.fill(); } }
+    panel.tools.say(T("p_tools"), Page.many("tools", chosen.length, VIDEO_TOOLS.length));
     choice(inside("tools"), VIDEO_TOOLS, T, (t) => chosen.includes(t), (t) => { // the others stay where they are
       const tools = VIDEO_TOOLS.filter((each) => chosen.includes(each) !== (each === t)), had = chosen.length ? placesOf(text, image) : {};
       if (!grid) { const given = text.split(" "); for (const n in had) if (!given.includes(n + ":" + had[n])) delete had[n]; }

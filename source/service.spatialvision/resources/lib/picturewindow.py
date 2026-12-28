@@ -25,7 +25,7 @@ from layoutwindow import (
     _baseline,
 )
 from scopes import LAYOUTS, LAYOUTS_SHOWN, POSITIONS, SIZES, THREE, TOOLS, TOOLS_KEPT, VIEWS, places_of, said, tools_of
-from words import language_of, percent, sayer, words_path
+from words import language_of, many, percent, sayer, words_path
 
 WHITE_ALL = "0xFFFFFFFF"  # a picture as it is
 OPACITIES = tuple(range(0, 101, 10))  # the setting picture_opacity, in %
@@ -234,6 +234,8 @@ class _PictureWords:
             return say(32649), say(32650 + c.diagram), say(32654 + c.diagram), None
         if row == "wave_ink":
             return say(32321), say((32658, 32659, 32345, 32355)[c.wave_ink]), say((32661, 32663, 32660, 32662)[c.wave_ink]), None
+        if row == "tools":  # the one that opens them: how many the view has
+            return say(32604), many(say, len(c.tools), len(TOOLS), (32982, 32983, 32984, 32985)), say(self.OWN[c.view]), None
         word, there, under = self.TOOL[row]
         return say(word), say(there[row in c.tools]), say(under), None
 

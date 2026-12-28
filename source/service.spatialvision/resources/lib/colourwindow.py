@@ -108,16 +108,23 @@ def _turn(chosen, n, way):
 class SceneChoice:
     """What "Apparence de la scène" shows and saves."""
 
+    # The objects' colours, and whether they are one's own: those of how high they are, or of how loud (« Couleur selon »)
+    ball_custom = property(lambda self: self._balls[self.by_level][0], lambda self, own: self._chose(own, self.balls))
+    balls = property(lambda self: self._balls[self.by_level][1], lambda self, chosen: self._chose(self.ball_custom, chosen))
+
+    def _chose(self, own, chosen):
+        self._balls = {**self._balls, self.by_level: (own, chosen)}
+
     def __init__(self, ball_custom=False, balls=colours.BALL_FIRST, marks="moving", speaker_custom=False,
                  speakers=colours.SPEAKER_FIRST, alone=False, seat=100, seat_kind="armchair", screen=True,
                  screen_opacity=100, room="classic", frame=FRAMES[0], stands=STANDS[0], view=VIEWS[0], always=False,
-                 sizes=True):
+                 sizes=True, by_level=False, levels=(False, colours.SPEAKER_FIRST)):
         self.room = room if room in ROOMS else ROOMS[0]  # how the room is drawn (scene.ROOMS)
         self.frame = frame if frame in FRAMES else FRAMES[0]  # and its walls (scene.FRAMES)
         self.stands = stands if stands in STANDS else STANDS[0]  # « Pieds des enceintes », in the high room
         self.view = view if view in VIEWS else VIEWS[0]  # « Vue »: from where the room is seen
         self.section = "objects"
-        self.ball_custom, self.balls = bool(ball_custom), tuple(balls)
+        self.by_level, self._balls = bool(by_level), {False: (bool(ball_custom), tuple(balls)), True: (bool(levels[0]), tuple(levels[1]))}
         self.marks = marks if marks in MARKS else "moving"
         self.sizes = bool(sizes)  # « Taille des objets »: a globe around a sound that grows
         self.speaker_custom, self.speakers = bool(speaker_custom), tuple(speakers)
@@ -140,12 +147,14 @@ class SceneChoice:
                    seat_kind=SEAT_KINDS[seat] if 0 <= seat < len(SEAT_KINDS) else SEAT_KINDS[0],
                    screen=addon.getSettingBool("screen"), screen_opacity=addon.getSettingInt("screen_opacity"),
                    room=pick_room(addon), frame=pick_frame(addon), stands=pick_stands(addon), view=pick_view(addon),
-                   always=addon.getSettingBool("speakers_always"), sizes=addon.getSettingBool("object_sizes"))
+                   always=addon.getSettingBool("speakers_always"), sizes=addon.getSettingBool("object_sizes"),
+                   by_level=addon.getSettingBool("objects_by_level"), levels=colours.speaker_setting(addon.getSettingString("ball_level_colours")))
 
     def settings(self):
         """{setting: (type, value)} as the add-on keeps them."""
         return {
-            "ball_colours": ("String", colours.ball_written(self.ball_custom, self.balls)),
+            "objects_by_level": ("Bool", self.by_level), "ball_colours": ("String", colours.ball_written(*self._balls[False])),
+            "ball_level_colours": ("String", colours.speaker_written(*self._balls[True])),
             "object_marks": ("Int", MARKS.index(self.marks)), "object_sizes": ("Bool", self.sizes),
             "speaker_colours": ("String", colours.speaker_written(self.speaker_custom, self.speakers)),
             "only_objects": ("Bool", self.alone), "speakers_always": ("Bool", self.always), "seat_opacity": ("Int", self.seat),
@@ -158,7 +167,7 @@ class SceneChoice:
     def rows(self):
         rows = ["room", "section"]  # the type of room first, whatever is customised below
         if self.section == "objects":
-            rows.append("balls")
+            rows += ["by_level", "balls"]
             if self.ball_custom:
                 rows += ["ball_count"] + ["ball%d" % n for n in range(1, len(self.balls) + 1)]
             rows += ["marks", "sizes"]
@@ -190,10 +199,12 @@ class SceneChoice:
             self.stands = _next(STANDS, self.stands, way)
         elif row == "section":
             self.section = _next(SECTIONS, self.section, way)
+        elif row == "by_level":
+            self.by_level = not self.by_level
         elif row == "balls":
             self.ball_custom = not self.ball_custom
         elif row == "ball_count":
-            self.balls = _count(self.balls, _next(range(1, 5), len(self.balls), way), colours.BALL_FIRST)
+            self.balls = _count(self.balls, _next(range(1 + self.by_level, 5), len(self.balls), way), colours.SPEAKER_FIRST if self.by_level else colours.BALL_FIRST)
         elif row.startswith("ball"):
             self.balls = _turn(self.balls, int(row[4:]) - 1, way)
         elif row == "marks":
@@ -224,14 +235,27 @@ class SceneChoice:
         """(the values of a row of a few, in order, the one it has now); None for the others (sliders, colours)."""
         return {"room": (ROOMS_SHOWN, self.room), "view": (VIEWS, self.view), "frame": (FRAMES, self.frame), "stands": (STANDS, self.stands),
                 "section": (SECTIONS, self.section),
-                "balls": ((False, True), self.ball_custom), "ball_count": (range(1, 5), len(self.balls)),
+                "by_level": ((False, True), self.by_level),
+                "balls": ((False, True), self.ball_custom), "ball_count": (range(1 + self.by_level, 5), len(self.balls)),
                 "marks": (MARKS_SHOWN, self.marks), "sizes": ((True, False), self.sizes), "speakers": ((False, True), self.speaker_custom),
                 "speaker_count": (range(2, 5), len(self.speakers)), "alone": ((False, True), self.alone),
                 "silent": ((False, True), self.always),
                 "seat_kind": (SEAT_KINDS, self.seat_kind), "screen": ((True, False), self.screen)}.get(row)
 
+    def height_rgbs(self):
+        return colours.ball_rgbs(*self._balls[False])
+
+    def ball_look(self):
+        """As scene.set_ball_colours() takes them."""
+        return colours.ball_look(self.by_level, self._balls[False], self._balls[True], self.loudness(), LOUDNESS_MADE)
+
     def ball_rgbs(self):
-        return colours.ball_rgbs(self.ball_custom, self.balls)
+        """From the lowest to the highest, or from the quietest to the loudest."""
+        return [stop[2] for stop in self.ball_look()[1:]] if self.by_level else self.height_rgbs()
+
+    def ball_rgb(self, n):
+        """Of the n-th of OBJECTS."""
+        return tuple(int(round(255 * c)) for c in heard(self.ball_look(), OBJECT_LEVELS[n])[1:]) if self.by_level else _rgb(self.height_rgbs(), OBJECTS[n][2])
 
     def loudness(self):
         return colours.loudness(self.speaker_custom, self.speakers, LOUDNESS_MADE)
@@ -346,8 +370,9 @@ class BinauralChoice:
 
     seat_kind = "none"  # there is no seat
 
-    def __init__(self, look=dome.LOOKS_SHOWN[0], view=dome.VIEWS[0], listener=100, headphones=True, own=None, speakers=LOUDNESS_MADE):
+    def __init__(self, look=dome.LOOKS_SHOWN[0], view=dome.VIEWS[0], listener=100, headphones=True, own=None, speakers=LOUDNESS_MADE, by_level=False):
         self.section = "view"
+        self.by_level = bool(by_level)  # « Couleur selon »: how loud an object is tells its colour, not how high
         self.look = look if look in dome.LOOKS else dome.LOOKS_SHOWN[0]
         self.view = view if view in dome.VIEWS else dome.VIEWS[0]
         self.listener = _slide(OPACITIES, listener, 0)
@@ -363,19 +388,25 @@ class BinauralChoice:
         return cls(dome.LOOKS[look] if 0 <= look < len(dome.LOOKS) else dome.LOOKS_SHOWN[0],
                    dome.VIEWS[view] if 0 <= view < len(dome.VIEWS) else dome.VIEWS[0], addon.getSettingInt("binaural_listener"),
                    addon.getSettingBool("binaural_headphones"), {name: colours.layer_setting(addon, name) for name in colours.LAYERS},
-                   colours.loudness(*colours.speaker_setting(addon.getSettingString("speaker_colours")), stops=LOUDNESS_MADE))
+                   colours.loudness(*colours.speaker_setting(addon.getSettingString("speaker_colours")), stops=LOUDNESS_MADE),
+                   addon.getSettingBool("binaural_objects_by_level"))
 
     def settings(self):
-        return {"binaural_look": ("Int", dome.LOOKS.index(self.look)), "binaural_view": ("Int", dome.VIEWS.index(self.view)),
+        return {"binaural_objects_by_level": ("Bool", self.by_level), "binaural_look": ("Int", dome.LOOKS.index(self.look)), "binaural_view": ("Int", dome.VIEWS.index(self.view)),
                 "binaural_listener": ("Int", self.listener), "binaural_headphones": ("Bool", self.headphones),
                 **{key: ("String", colours.speaker_written(*self.own[name])) for name, (key, _, _) in colours.LAYERS.items()}}
 
     def rows(self):
         if self.section == "view":
             return ["section", "look", "view", "listener", "preview"]
-        name, (custom, chosen) = self.section, self.own[self.section]
-        rows = ["section"] + ["headphones"] * (name == "phones")
-        if name == "phones" and not self.headphones:  # « Masqué »: nothing to light
+        name = self.section
+        return ["section"] + self.layer_rows(name)
+
+    def layer_rows(self, name):
+        """Those of what has colours of its own (colours.LAYERS)."""
+        custom, chosen = self.own[name]
+        rows = ["headphones"] * (name == "phones") + ["by_level"] * (name == "objects")
+        if name == "phones" and not self.headphones or name == "objects" and not self.by_level:  # nothing to light; or those of the 3D view
             return rows
         rows.append(name)
         if custom:
@@ -386,12 +417,16 @@ class BinauralChoice:
         """The row the remote is on: that of the channels shows a sound that has some, and « Aperçu » says so."""
         if row == "look":
             self.preview = "flat"
+        elif row == "by_level" or row.startswith("objects"):
+            self.preview = "objects"
 
     def step(self, row, way):
         if row == "section":
             self.section = _next(LAYERS, self.section, way)
         elif row == "headphones":
             self.headphones = not self.headphones
+        elif row == "by_level":
+            self.by_level, self.preview = not self.by_level, "objects"
         elif _layer(row):
             name = _layer(row)
             (custom, chosen), (_, first, least) = self.own[name], colours.LAYERS[name]
@@ -408,7 +443,7 @@ class BinauralChoice:
 
     def options(self, row):
         found = {"section": (LAYERS, self.section), "look": (dome.LOOKS_SHOWN, self.look), "view": (dome.VIEWS, self.view),
-                 "headphones": ((True, False), self.headphones), "preview": (PREVIEWS, self.preview)}
+                 "headphones": ((True, False), self.headphones), "by_level": ((False, True), self.by_level), "preview": (PREVIEWS, self.preview)}
         for name, (_, _, least) in colours.LAYERS.items():
             found[name], found[name + "_count"] = ((False, True), self.own[name][0]), (range(least, 5), len(self.own[name][1]))
         return found.get(row)
@@ -427,8 +462,9 @@ class BinauralChoice:
 
     def live(self):
         """What its live picture is told (showcase.DomeShow): while a layer's colours are chosen, a sound that has it."""
-        return {"dome": self.view, "look": self.look, "listener": self.listener / 100.0, "headphones": self.headphones, "layers": self.layers(),
-                "sound": "whole" if self.preview == "objects" and self.section == "view" else "tall", "moving": self.demo}
+        return {**({"balls": self.layers()["objects"]} if self.by_level else {}),
+                "dome": self.view, "look": self.look, "listener": self.listener / 100.0, "headphones": self.headphones, "layers": self.layers(),
+                "sound": "whole" if self.preview == "objects" and self.section == "view" or self.section == "objects" else "tall", "moving": self.demo}
 
 
 LOGOS = ("top", "inside", "none")  # « Logo du format »: at the top, on the picture surface, or not there
@@ -546,7 +582,7 @@ def _fill(text, value):
 
 def _chipped(row):
     """Whether the row is one of the colours: its value has its colour's square before it."""
-    return re.match(r"(ball|speaker|colour|base|height|bass|phones)\d$", row) is not None
+    return re.match(r"(ball|speaker|colour|base|height|bass|phones|objects)\d$", row) is not None
 
 
 def _which(k, n, first, last, between):
@@ -579,16 +615,19 @@ class _SceneWords:
         if row == "section":
             word, under = self.SECTION[c.section]
             return say(32360), say(word), say(under), None
+        if row == "by_level":  # Hauteur, Volume
+            return say(32987), say(32988 if c.by_level else 32021), say(32990 if c.by_level else 32989), None
         if row == "balls":
-            return say(32321), say(32018 if c.ball_custom else 32322), say(32324 if c.ball_custom else 32323), None
+            own, made = (32309, 32792) if c.by_level else (32324, 32323)
+            return say(32321), say(32018 if c.ball_custom else 32322), say(own if c.ball_custom else made), None
         if row == "ball_count":
             n = len(c.balls)
-            return say(32302), str(n), say(32326 if n == 1 else 32325), None
+            return say(32302), str(n), say(32310 if c.by_level else 32326 if n == 1 else 32325), None
         if row.startswith("ball"):
             k, n = int(row[4:]), len(c.balls)
             number = c.balls[k - 1]
             return (_fill(say(32303), k), say(colours.NAMES + number),
-                    say(32330 if n == 1 else _which(k, n, 32327, 32328, 32329)), colours.CHOICES[number])
+                    say(_which(k, n, 32311, 32312, 32313) if c.by_level else 32330 if n == 1 else _which(k, n, 32327, 32328, 32329)), colours.CHOICES[number])
         if row == "marks":
             word, under = self.MARK[c.marks]
             return say(32212), say(word), say(under), None
@@ -617,9 +656,9 @@ class _SceneWords:
 
     def ends(self, c):
         """The words at both ends of the colours' bar under the room, None for no bar."""
-        if c.section == "objects":
+        if c.section == "objects" and not c.by_level:
             return self.say(32327), self.say(32328)
-        if c.section == "speakers":
+        if c.section in ("objects", "speakers"):
             return self.say(32334), self.say(32335)
         return None
 
@@ -654,7 +693,8 @@ class _HeatWords:
 
 
 class _BinauralWords:
-    SECTION = {"view": (32535, 32789), "base": (32787, 32790), "height": (32788, 32791), "bass": (32797, 32798), "phones": (32796, 32799)}
+    SECTION = {"view": (32535, 32789), "base": (32787, 32790), "height": (32788, 32791), "bass": (32797, 32798), "phones": (32796, 32799),
+               "objects": (32361, 32990)}
     VIEW = {"centre": (32580, 32582), "side": (32581, 32583), "front": (32536, 32781), "top": (32537, 32782), "profile": (32538, 32783)}
 
     def __init__(self, say):
@@ -666,6 +706,8 @@ class _BinauralWords:
             return say(32360), *map(say, self.SECTION[c.section]), None
         if row == "headphones":
             return say(32796), say(32386 if c.headphones else 32387), say(32800 if c.headphones else 32801), None
+        if row == "by_level":
+            return say(32987), say(32988 if c.by_level else 32021), say(32990 if c.by_level else 32991), None
         layer = _layer(row)
         if layer:  # as the speakers' colours, in "Apparence de la scène"
             custom, chosen = c.own[layer]
@@ -826,6 +868,7 @@ BAR = (330, 880, 1000, 14)  # the colours' bar under the room: from, to, its mid
 # The objects of the scene's room: where, and those that move (they have a line with "moving").
 OBJECTS = ((-0.62, 0.55, 0.0), (0.5, 0.62, 0.3), (-0.2, 0.2, 0.55), (0.6, -0.1, 0.8), (-0.58, -0.45, 1.0),
            (0.18, -0.6, 0.4))
+OBJECT_LEVELS = (-7.0, -38.0, -14.0, -20.0, -28.0, -33.0)  # and how loud each is
 MOVING = (2, 3, 4)
 SWAY = 26  # window pixels a moving object goes to and fro
 GLOBE, GLOBE_WIDE = 0, 0.8  # the one a globe is around (« Taille des objets »), and how far its sound is spread
@@ -1089,7 +1132,7 @@ def scene_room(layout, look, lines, wave=True, seat="none"):
         for n, place in enumerate(OBJECTS):
             if place[2] <= EAR and not scene.FLOATING:  # in the high room, each has its line
                 continue
-            tint = lambda alpha, z=place[2]: (lambda c: _argb(_rgb(c.ball_rgbs(), z), alpha))  # noqa: E731
+            tint = lambda alpha, n=n: (lambda c: _argb(c.ball_rgb(n), alpha))  # noqa: E731
             over.append(marks(place, BALL_EDGE * ball, tint, "mk%d" % n, SWAY if n in MOVING else 0))
 
         # The speakers, from the side the far ones first; what one shows of its back, of glass, behind the objects.
@@ -1117,7 +1160,7 @@ def scene_room(layout, look, lines, wave=True, seat="none"):
                 cube(file, name, name in beyond)
         x, y, wide_ = globe_box(*globe_shown(half, ball))
         centred("globe_%s.png" % scene.VIEW if side or above else "globe.png", left + x * k, top + y * k, wide_ * k,
-                lambda c: _argb(_rgb(c.ball_rgbs(), OBJECTS[GLOBE][2])), "glb")
+                lambda c: _argb(c.ball_rgb(GLOBE)), "glb")
         plan.specs[-1].grows = True
         _seats(plan, left, top, k)
         drawn([shadow for shadow, _ in over])
@@ -1141,7 +1184,7 @@ def scene_room(layout, look, lines, wave=True, seat="none"):
             cube(back, name, name not in beyond)
         for n, place in enumerate(OBJECTS):
             cx, cy, near, _ = at(place, half)
-            centred("ball.png", cx, cy, near * ball * k, lambda c, z=place[2]: _argb(_rgb(c.ball_rgbs(), z)),
+            centred("ball.png", cx, cy, near * ball * k, lambda c, n=n: _argb(c.ball_rgb(n)),
                     sway=SWAY if n in MOVING else 0)
         for name in order:
             cube(front, name, name not in beyond)
@@ -1710,7 +1753,7 @@ def window(addon, kind, media=None, profile=None):
                 points = max(1.0, xbmcgui.getScreenHeight() / LIVE_LINES)
             except (AttributeError, RuntimeError, TypeError, ValueError):
                 points = SKIN
-            return {"media": folder, "object_lines": as_kept.marks, "balls": as_kept.ball_rgbs(), "scale": dome_place()[2], "points": points}
+            return {"media": folder, "object_lines": as_kept.marks, "balls": as_kept.height_rgbs(), "scale": dome_place()[2], "points": points}
 
         def update(self):
             """Show what goes with the values and the row chosen: the texts and colours that changed, then

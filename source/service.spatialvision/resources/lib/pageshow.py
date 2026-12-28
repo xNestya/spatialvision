@@ -199,14 +199,14 @@ def asked(c, tab, row, scale, visible=None, accent=(110, 106, 214)):
     """What PageShow is told of the values `c` (allsettings.All) for a tab, but for "page", "media" and "points"; `scale`: the
     skin's pixels for each of the panel's; `accent`: the colour of the speakers a row of « Enceintes » is about."""
     room, view = room_of(c), c.scene
-    base = {"room": room, "balls": view.ball_rgbs(), "loudness": view.loudness(), "lit": None}
+    base = {"room": room, "balls": view.ball_look(), "loudness": view.loudness(), "lit": None}
     seat = [view.seat_kind, view.seat / 100.0 if view.seat_kind != "none" else 0.0]
     if tab == "binaural":
         live = dict(c.binaural.live())
         layers = c.layers()
         how = {"dome": live["dome"], "look": live["look"], "listener": live["listener"], "headphones": live["headphones"], "layers": layers,
                "object_lines": view.marks, "sizes": view.sizes, "scale": scale}
-        return dict(base, kind="dome", how=how, sound=live["sound"])
+        return dict(base, kind="dome", how=how, sound=live["sound"], balls=layers["objects"] if c.binaural.by_level else view.height_rgbs())
     if tab == "heat":
         live = c.heat.live()
         how = {"heat": live["look"], "colours": live["colours"], "scale": scale, "seat": seat,
@@ -221,4 +221,4 @@ def asked(c, tab, row, scale, visible=None, accent=(110, 106, 214)):
     if alone:
         base["loudness"] = [[level, light, list(accent)] for level, light, _ in base["loudness"]]
         return dict(base, kind="speakers", how=how, lit=lit(c.speakers, row))
-    return dict(base, kind="room", how=how, alone=view.alone, mixed=c.general.objects_original)
+    return dict(base, kind="room", how=how, alone=view.alone, mixed=c.general.objects_original, sound="graded" if view.by_level else "few")

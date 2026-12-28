@@ -15,7 +15,7 @@ from colourwindow import (
     _BinauralWords, _chipped, _fill, _HeatWords, _next, _SceneWords, _slide, _WindowWords,
 )
 from layoutwindow import Choice, _Words
-from menuwindow import MenuChoice, _MenuWords
+from menuwindow import BackChoice, MenuChoice, _BackWords, _MenuWords
 from picturewindow import OPACITIES as PICTURE_OPACITIES, PictureChoice, _PictureWords
 from scopes import SIZES as PICTURE_SIZES
 from words import LANGUAGES, percent, sayer
@@ -33,8 +33,21 @@ PORTS = (1024, 65535)  # and web_port, from one to the other
 LOOKS = ("scene.sizes",)  # of two looks, neither of them is « off »: the first one is that of a new installation
 OPEN = ("key", "address")  # those of « Général » that open something, and what default.py calls it
 RUNS = {"general.key": "key", "general.address": "address"}
+# Those that open a list of their own in place of the tab's rows; the tab that one belongs to
+LISTS = {"menu.list": "menu", "back.list": "back", "picture.tools": "tools"}
+INSIDE = {"menu": "general", "back": "general", "tools": "picture"}
 # The rows there are only because of the one before them: a little further to the right
 CHILDREN = ("ball_count", "speaker_count", "count", "seat", "screen_opacity", "values", "diagram", "wave_ink", "solid", "stands")
+
+
+def whose(tab):
+    """The tab a list belongs to, or that tab itself."""
+    return INSIDE.get(tab, tab)
+
+
+def opener(tab):
+    """The row that opens such a list."""
+    return next(row for row, there in LISTS.items() if there == tab)
 
 
 class Options:
@@ -125,7 +138,7 @@ class _LayoutWords:
 class All:
     """Every value, read from the settings, and what is done to them."""
 
-    PARTS = ("speakers", "scene", "binaural", "heat", "window", "picture", "menu", "general")
+    PARTS = ("speakers", "scene", "binaural", "heat", "window", "picture", "menu", "back", "general")
 
     def __init__(self, **parts):
         for name in self.PARTS:
@@ -133,9 +146,10 @@ class All:
 
     @classmethod
     def read(cls, addon):
-        window = WindowChoice.read(addon)
+        window, menu = WindowChoice.read(addon), MenuChoice.read(addon)
         return cls(speakers=Choice.read(addon), scene=window.scene, binaural=BinauralChoice.read(addon), heat=HeatChoice.read(addon),
-                   window=window, picture=PictureChoice.read(addon), menu=MenuChoice.read(addon), general=Options.read(addon))
+                   window=window, picture=PictureChoice.read(addon), menu=menu,
+                   back=BackChoice.read(addon, menu), general=Options.read(addon))
 
     def copy(self):
         return copy.deepcopy(self)
@@ -157,19 +171,13 @@ class All:
             balls = ["ball_count"] + ["ball%d" % n for n in range(1, len(c.balls) + 1)] if c.ball_custom else []
             lights = ["speaker_count"] + ["speaker%d" % n for n in range(1, len(c.speakers) + 1)] if c.speaker_custom else []
             return [(32363, of("scene", "room", *["stands"] * (c.room == "high"), "frame", "view")),
-                    (32361, of("scene", "balls", *balls, "marks", "sizes", "alone") + of("general", "objects_original")),
+                    (32361, of("scene", "by_level", "balls", *balls, "marks", "sizes", "alone") + of("general", "objects_original")),
                     (32362, of("scene", "speakers", *lights, "silent")),
                     (32847, of("scene", "seat_kind", *["seat"] * (c.seat_kind != "none"), "screen", *["screen_opacity"] * c.screen))]
         if tab == "binaural":
             c, found = self.binaural, [(32000, of("binaural", "look", "view", "listener", "preview"))]
-            for name in colours.LAYERS:
-                custom, chosen = c.own[name]
-                rows = ["headphones"] * (name == "phones")
-                if name != "phones" or c.headphones:
-                    rows.append(name)
-                    if custom:
-                        rows += [name + "_count"] + ["%s%d" % (name, n) for n in range(1, len(chosen) + 1)]
-                found.append((_BinauralWords.SECTION[name][0], of("binaural", *rows)))
+            for name in ("objects", *(name for name in colours.LAYERS if name != "objects")):
+                found.append((_BinauralWords.SECTION[name][0], of("binaural", *c.layer_rows(name))))
             return found
         if tab == "heat":
             c = self.heat
@@ -181,12 +189,17 @@ class All:
                     *[(32973, of("window", "hdr_extra", "dv_extra"))] * capture.LIVE,  # by frodo19: what goes out in HDR is dimmer there
                     (32029, of("window", "rounded", "logo", "channels"))]
         if tab == "picture":
-            shown, tools = self._picture_rows("display"), self._picture_rows("tools")
+            shown = self._picture_rows("display")
             frame = [name for name in ("black", "opacity", "edges", "names", "peak") if name in shown]
-            return [(32000, of("picture", *(name for name in shown if name not in frame))), (32850, of("picture", *frame)), (32604, of("picture", *tools))]
+            return [(32000, of("picture", *(name for name in shown if name not in frame), "tools")), (32850, of("picture", *frame))]
+        if tab == "tools":
+            return [(32604, of("picture", *self._picture_rows("tools")))]
+        if tab == "menu":
+            return [(32612, of("menu", *self.menu.rows()))]
+        if tab == "back":
+            return [(32974, of("back", *self.back.rows()))]
         return [(32871, of("general", "language", "accent")),
-                (32060, of("general", "key", "remember")),
-                (32612, of("menu", *self.menu.rows())),
+                (32060, of("general", "key") + of("menu", "list") + of("back", "list") + of("general", "remember")),
                 (32669, of("general", "streamed", "read_twice", "prefer_truehd", "offset_ms")),
                 (32882, of("general", "web", *["web_port", "address"] * self.general.web))]
 
@@ -223,6 +236,8 @@ class All:
     def options(self, row):
         """(the values of a row of a few, the one it has), None for a slider, a pair of speakers or what opens something."""
         part, name = self.part(row)
+        if row in LISTS:
+            return None
         if row.startswith("menu.") and name != "corners":
             return (False, True), name in self.menu.offered
         if part is self.picture and name == "size":
@@ -269,7 +284,7 @@ class All:
         return name in CHILDREN or name.endswith("_count") or name.startswith("pair") or _chipped(name)
 
     def opens(self, row):
-        return row.partition(".")[2] in OPEN
+        return row.partition(".")[2] in OPEN or row in LISTS
 
     # ---- what is kept
     def settings(self):
@@ -286,7 +301,7 @@ class Said:
     def __init__(self, addon, language=None):
         self.say = say = sayer(addon, language)
         self._words = {"speakers": _LayoutWords(say), "scene": _SceneWords(say), "binaural": _BinauralWords(say), "heat": _HeatWords(say),
-                       "window": _WindowWords(say), "picture": _PictureWords(say), "menu": _MenuWords(say), "general": _OptionWords(say)}
+                       "window": _WindowWords(say), "picture": _PictureWords(say), "menu": _MenuWords(say), "back": _BackWords(say), "general": _OptionWords(say)}
         # Shorter where the title over it says the rest, or the row it belongs to
         self._names = {"window.opacity": 32872, "window.room_opacity": 32363, "window.grid_opacity": 32627, "window.infos_opacity": 32667,
                        "window.logo_opacity": 32046, "window.channels_opacity": 32727,

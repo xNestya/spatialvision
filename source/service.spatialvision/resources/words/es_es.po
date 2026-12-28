@@ -2759,3 +2759,75 @@ msgstr "Se suma a la opacidad de la vista 3D y de la info de reproducción cuand
 msgctxt "#32973"
 msgid "Extra brightness in HDR"
 msgstr "Brillo adicional en HDR"
+
+msgctxt "#32974"
+msgid "Quick close"
+msgstr "Cierre rápido"
+
+msgctxt "#32975"
+msgid "Back closes this view, the video goes on"
+msgstr "Atrás cierra esta vista y el vídeo continúa"
+
+msgctxt "#32976"
+msgid "Back keeps its usual role, the shortcut closes this view"
+msgstr "Atrás conserva su función, el atajo cierra esta vista"
+
+msgctxt "#32977"
+msgid "All views"
+msgstr "Todas las vistas"
+
+msgctxt "#32978"
+msgid "No view"
+msgstr "Ninguna vista"
+
+msgctxt "#32979"
+msgid "1 view"
+msgstr "1 vista"
+
+msgctxt "#32980"
+msgid "%d views"
+msgstr "%d vistas"
+
+msgctxt "#32981"
+msgid "The views that the Back button closes while the video goes on"
+msgstr "Las vistas que el botón Atrás cierra sin detener el vídeo"
+
+msgctxt "#32982"
+msgid "All tools"
+msgstr "Todas"
+
+msgctxt "#32983"
+msgid "No tool"
+msgstr "Ninguna"
+
+msgctxt "#32984"
+msgid "1 tool"
+msgstr "1 herramienta"
+
+msgctxt "#32985"
+msgid "%d tools"
+msgstr "%d herramientas"
+
+msgctxt "#32986"
+msgid "The views that the shortcut key offers"
+msgstr "Las vistas que ofrece la tecla de atajo"
+
+msgctxt "#32987"
+msgid "Colour by"
+msgstr "Color según"
+
+msgctxt "#32988"
+msgid "Volume"
+msgstr "Volumen"
+
+msgctxt "#32989"
+msgid "The colour tells how high the object is"
+msgstr "El color indica la altura del objeto"
+
+msgctxt "#32990"
+msgid "The colour tells how loud the object is"
+msgstr "El color indica el volumen del objeto"
+
+msgctxt "#32991"
+msgid "The object's height, with the colours of the 3D scene"
+msgstr "La altura del objeto, con los colores de la escena 3D"

@@ -191,18 +191,19 @@ def going_back(trees):
             for key in section if isinstance(key.tag, str) and (key.text or "").strip().lower() == "back" and not _held(key)]
 
 
-def leaving(tree, keys):
+def leaving(tree, keys, over_it=None):
     """The same tree, or a new one, with those keys of a film telling our service instead; those of a keyboard held down too: as Kodi
-    has them, that stops the video."""
+    has them, that stops the video. `over_it`: the number of another add-on's window over the film, where they do the same."""
     tree = tree or ET.ElementTree(ET.Element("keymap"))
-    window = ET.SubElement(tree.getroot(), WINDOW)
     there = {(section, key.tag.lower(), *sorted(key.attrib.items())): key for section, key in keys}
-    for (section, *_), key in there.items():
-        short = ET.SubElement(ET.SubElement(window, section), key.tag, dict(key.attrib))
-        short.text = LEAVE
-        if section.lower() == "keyboard":
-            held = ET.SubElement(window[-1], key.tag, dict(key.attrib, mod=",".join(filter(None, (key.get("mod"), "longpress")))))
-            held.text = LEAVE
+    for name in (WINDOW, "window%d" % over_it) if over_it else (WINDOW,):
+        window = ET.SubElement(tree.getroot(), name)
+        for (section, *_), key in there.items():
+            short = ET.SubElement(ET.SubElement(window, section), key.tag, dict(key.attrib))
+            short.text = LEAVE
+            if section.lower() == "keyboard":
+                held = ET.SubElement(window[-1], key.tag, dict(key.attrib, mod=",".join(filter(None, (key.get("mod"), "longpress")))))
+                held.text = LEAVE
     return tree
 
 
@@ -260,11 +261,13 @@ class Above:
     our keys are given to all that add-ons may have, by their numbers.
 
     And while one of our views that are to be left first is over it (look()'s `leaves`), the keys that go back tell our service,
-    whatever they do to the film else."""
+    whatever they do to the film else. In another add-on's window over the video too, where a player's stops the film: in that one
+    only, as our own menu, which such a key closes, has a number of the same kind."""
 
-    FILE = "spatialvision.xml"
+    FILE, BEFORE = "zz_spatialvision.xml", "spatialvision.xml"  # Kodi reads them by name, and the last one wins; its name until 1.1.1
     OTHERS = range(13000, 13100)  # the windows of add-ons (Kodi's WINDOW_PYTHON_START)
-    SOON, LATER = 0.5, 5.0  # seconds between two looks at whether the video is in front: before, and after
+    NONE = 9999  # Kodi's number for no window
+    SOON, MEANWHILE, LATER = 0.5, 1.0, 5.0  # seconds between two looks at whether the video is in front: before; after, with a view, and without
     HELD = 0.7  # seconds after such a key before it does what it did again: held down, it comes again and again, the second time after half a second
 
     def __init__(self, folder, log, system=None):
@@ -273,9 +276,11 @@ class Above:
         self._path = os.path.join(folder, self.FILE)
         self._made, self._next = None, 0.0  # what the file was made for: the keymaps there were, as another key may be chosen meanwhile, and `leaves`
         self._leaves, self._until = False, 0.0  # as last looked at; until when they stay ours
+        self._cover = None  # the number of another add-on's window over the video
         self._known = None  # Kodi's own keys that go back
-        if os.path.exists(self._path):  # Kodi did not end well
-            self._take_away()
+        for name in (self.FILE, self.BEFORE):
+            if os.path.exists(os.path.join(folder, name)):  # Kodi did not end well
+                self._take_away(name)
 
     def pressed(self, now):
         """One of those that go back was."""
@@ -293,8 +298,11 @@ class Above:
         import xbmc
 
         front = bool(xbmc.getCondVisibility("Window.IsVisible(fullscreenvideo)"))
-        self._leaves, self._next = leaves, now + (self.LATER if front else self.SOON)
-        wants = (self._keymaps(), leaves) if front else None
+        self._leaves, self._next = leaves, now + (self.SOON if not front else self.MEANWHILE if leaves else self.LATER)
+        cover, self._cover = self._cover, self._covering() if front and leaves else None
+        if self._cover and self._cover != cover:
+            self._log("another add-on's window is over the video (%d): the keys that go back are ours there too" % self._cover)
+        wants = (self._keymaps(), leaves, self._cover) if front else None
         if wants == self._made:
             return
         keymaps = _others([self._folder], self._path) if front else []
@@ -302,7 +310,7 @@ class Above:
         if front and leaves:
             if self._known is None:
                 self._known = going_back(_others([self._system], self._path) if self._system else [])
-            tree = leaving(tree, self._known + going_back(keymaps))
+            tree = leaving(tree, self._known + going_back(keymaps), self._cover)
         self._made = wants
         if not tree:
             if os.path.exists(self._path):
@@ -316,6 +324,21 @@ class Above:
             self._log("the keys only do over the video what they do without a window or a view there: %s" % err)
             return
         xbmc.executebuiltin("Action(reloadkeymaps)")
+
+    def _covering(self):
+        """The number of another add-on's window that Kodi gives the keys to, or None. While one of ours is over it, or one of Kodi's,
+        that of before."""
+        import xbmc
+        import xbmcgui
+
+        import skinfile
+
+        top = xbmcgui.getCurrentWindowDialogId()
+        if top not in self.OTHERS:
+            return None if top == self.NONE else self._cover
+        if xbmc.getInfoLabel("Window(%d).Property(%s)" % (top, skinfile.OURS)):
+            return None if top == self._cover else self._cover
+        return top
 
     def _keymaps(self):
         """Which there are but ours, and since when."""
@@ -333,13 +356,13 @@ class Above:
         """The video is over, or left, or the service is."""
         if self._made and os.path.exists(self._path):
             self._take_away()
-        self._made, self._next, self._until = None, 0.0, 0.0
+        self._made, self._next, self._until, self._cover = None, 0.0, 0.0, None
 
-    def _take_away(self):
+    def _take_away(self, name=FILE):
         import xbmc
 
         try:
-            os.remove(self._path)
+            os.remove(os.path.join(self._folder, name))
         except OSError as err:
             self._log("the keys given to what is over the video stay there: %s" % err)
             return
@@ -350,9 +373,12 @@ class _Listen:
     """Waits for one key, then for the end of its repeats so that none reaches the window below."""
 
     def __init__(self, xbmcgui, background, words):
+        import skinfile
+
         class Window(xbmcgui.WindowDialog):
             def __init__(self):
                 super().__init__()  # drawn on 1280 x 720, whatever the screen
+                self.setProperty(skinfile.OURS, "yes")
                 self.code, self.cancelled, self.last = None, False, 0.0
                 self.addControl(xbmcgui.ControlImage(0, 0, 1280, 720, background))
                 # A label does not wrap: two short lines, as wide as the screen allows. font13 is in every skin.

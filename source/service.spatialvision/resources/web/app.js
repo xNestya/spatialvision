@@ -66,7 +66,7 @@
   // colours chosen in Kodi's "Apparence de la scène" (info.loudness, info.balls; colourwindow.py).
   const LOUDNESS_MADE = [[SILENT, 0.15, DARK], [-44, 0.42, DARK], [-32, 0.82, GREEN], [-18, 0.92, YELLOW], [-6, 1.0, RED]];
   const BALLS_MADE = [[64, 196, 255], [255, 170, 48]];
-  let LOUDNESS = LOUDNESS_MADE, BALLS = BALLS_MADE, LAYERS = {}; // the last: the binaural view's colours (colours.layers())
+  let LOUDNESS = LOUDNESS_MADE, BALLS = BALLS_MADE, BALL_LEVELS = null, LAYERS = {}; // the last: the binaural view's colours (colours.layers())
   function blend(colours, part) { // that far along them, 0 to 1, each blended into the next
     if (colours.length === 1) return colours[0].slice();
     const at = clamp(part, 0, 1) * (colours.length - 1), k = Math.min(Math.floor(at), colours.length - 2);
@@ -130,10 +130,6 @@
       look.binaural = option("binaural") ? { view: Object.keys(Dome.VIEWS)[option("binaural_view")] || "centre",
         look: Dome.LOOKS[option("binaural_look")] || Dome.LOOK, listener: option("binaural_listener") / 100, headphones: option("binaural_headphones") !== false } : null;
     }
-    if (known("ball_colours", "string")) {
-      const [own, chosen] = coloursOf(option("ball_colours")), colours = rgbs(chosen);
-      look.balls = own && colours.length ? colours : fixed.balls;
-    }
     if (known("speaker_colours", "string")) {
       const [own, chosen] = coloursOf(option("speaker_colours")), colours = rgbs(chosen);
       look.loudness = own && colours.length > 1 ? ownLoudness(colours, fixed.loudness) : fixed.loudness;
@@ -143,6 +139,11 @@
       const high = own("binaural_height_colours");
       look.binaural = Object.assign({}, look.binaural, { layers: { base: own("binaural_base_colours") || look.loudness, bass: own("binaural_bass_colours", 1) || look.loudness,
         phones: own("binaural_headphone_colours") || look.loudness, height: high ? high.map((s) => [s[0], s[2]]) : fixed.heights } });
+    }
+    if (known("ball_colours", "string")) { // colours.ball_look(): by how high the objects are, or by how loud, in the room and around the listener
+      const [level, ours] = look.binaural ? ["binaural_objects_by_level", "binaural_object_colours"] : ["objects_by_level", "ball_level_colours"];
+      const loud = option(level) === true, [own, chosen] = coloursOf(option(loud ? ours : "ball_colours")), colours = rgbs(chosen);
+      look.balls = loud ? (own && colours.length > 1 ? ownLoudness(colours, fixed.loudness) : look.loudness || fixed.loudness) : own && colours.length ? colours : fixed.balls;
     }
     if (known("heat_custom", "string")) {
       const colours = rgbs(coloursOf(option("heat_custom"))[1]);
@@ -170,6 +171,7 @@
     const along = (loud) => (Array.isArray(loud) && loud.length === LOUDNESS_MADE.length && loud.every((s) => Array.isArray(s) && isColour(s[2]))
       ? loud.map((s, k) => [k ? s[0] : SILENT, s[1], s[2]]) : null);
     BALLS = Array.isArray(balls) && balls.length && balls.every(isColour) ? balls : BALLS_MADE;
+    BALL_LEVELS = along(balls); // by how loud they are
     LOUDNESS = along(info && info.loudness) || LOUDNESS_MADE; loudAge++;
     LAYERS = { base: along(base) || LOUDNESS, bass: along(bass) || LOUDNESS, phones: along(phones) || LOUDNESS,
       height: Array.isArray(height) && height.length > 1 && height.every((s) => Array.isArray(s) && isColour(s[1])) ? height : undefined };
@@ -206,7 +208,9 @@
     const part = Math.min(1, (db - low) / (high - low));
     return [faint + (strong - faint) * part, mix(dull, bright, part)];
   }
-  const tint = (z) => blend(BALLS, z);
+  const FAINTEST = 0.27, levelOf = (light) => SILENT + (clamp(light, FAINTEST, 1) - FAINTEST) / (1 - FAINTEST) * (-12 - SILENT); // scene.alpha(), the other way round
+  /** An object's colour: by its height, 0 to 1, or by how loud it is: `db`, or what its light tells until Kodi says it. */
+  const tint = (z, light, db) => (BALL_LEVELS ? lightOf(BALL_LEVELS, Math.max(SILENT + 0.01, Math.round(db ?? levelOf(light))))[1] : blend(BALLS, Math.round(z * 40) / 40));
   // A speaker's place, as the room drawn has it (scene.stood): on a wall up high, as high as fits under the
   // ceiling; where that is above the speakers' places ("raised", "tall"), as high as those on the ceiling.
   const onWall = (z) => z > 0.9 && z < 1; // scene.WALL_TOP
@@ -402,7 +406,7 @@
     } else for (const [index, v] of one[2]) parts.set(index, v * part);
     return { dome: Boolean(one[0]), n, parts };
   }
-  /** What is in the room at that film time: {objects: [[index, x, y, z, light, stir]], levels, ears: what headphones
+  /** What is in the room at that film time: {objects: [[index, x, y, z, light, stir, dB if its colour tells it]], levels, ears: what headphones
    * give, for the binaural view (dome.told), large, late}. */
   function at(time) {
     const m = net.moments;
@@ -421,13 +425,13 @@
       if (n && jump !== undefined) { // there at once, as on the TV: never on its way across the room
         later.delete(o[0]);
         const there = time < jump ? o : n;
-        objects.push([o[0], there[1], there[2], there[3], o[4] + (n[4] - o[4]) * w, there[5]]);
+        objects.push([o[0], there[1], there[2], there[3], o[4] + (n[4] - o[4]) * w, there[5], there[6]]);
       } else if (n) {
         later.delete(o[0]);
         objects.push(o.map((v, j) => (j ? v + ((n[j] ?? v) - v) * w : v)));
-      } else objects.push([o[0], o[1], o[2], o[3], o[4] * (1 - w), o[5]]);
+      } else objects.push([o[0], o[1], o[2], o[3], o[4] * (1 - w), o[5], o[6]]);
     }
-    for (const n of later.values()) objects.push([n[0], n[1], n[2], n[3], n[4] * w, n[5]]);
+    for (const n of later.values()) objects.push([n[0], n[1], n[2], n[3], n[4] * w, n[5], n[6]]);
     return { objects, levels: lerpLevels(a.s, b.s, w), ears: a.h || b.h ? Dome.between(a.h, b.h, w) : null, large: largeOf(a.g, b.g, w), late: false };
   }
 
@@ -1266,7 +1270,7 @@ void main() {
     if (!state) return [];
     const peak = domeNow() || lookNow.mixed ? 1 : peakOf(layoutOf(lookNow));
     return state.objects.filter((o) => o[4] > 0.004)
-      .map(([index, x, y, z, light, stir]) => [index, x, y, z / peak, light, tint(Math.round(z / peak * 40) / 40), moves(index, x, y, z, stir, time)]);
+      .map(([index, x, y, z, light, stir, db]) => [index, x, y, z / peak, light, tint(z / peak, light, db), moves(index, x, y, z, stir, time)]);
   }
   // While the film is paused, or none plays, nothing moves: drawn ten times a second is then enough for what one changes,
   // and a tablet keeps its battery. As quick as ever as soon as anything is touched, told or turned.
@@ -1373,8 +1377,8 @@ void main() {
     const listed = [], peak = lookNow.mixed ? 1 : peakOf(layout); // « Mixage d'origine »: as high as the film has them
     if (state) {
       const large = largeNow(state, info, look, false);
-      const put = (x, y, z, light, stir, tone = z / peak, left = 1) => { // left: how much of it is not in a sound that grows
-        const centre = world(x, y, z, half), colour = tint(Math.round(tone * 40) / 40), depth = toEye(L.b, centre)[2];
+      const put = (x, y, z, light, stir, db, tone = z / peak, left = 1) => { // left: how much of it is not in a sound that grows
+        const centre = world(x, y, z, half), colour = tint(tone, light, db), depth = toEye(L.b, centre)[2];
         if (light * left > 0.004) things.push({ depth, draw: () => sphere(L, centre, size, colour, light * left) });
         // Its line to the floor and its shadow there: for all, for those on their way, or none. In the high
         // room those at ear height are up in the air too: each has its own.
@@ -1385,13 +1389,13 @@ void main() {
         }
         return [depth, colour];
       };
-      for (const [index, x, y, z, light, stir] of state.objects) {
+      for (const [index, x, y, z, light, stir, db] of state.objects) {
         if (light <= 0.004) continue;
-        listed.push([index, x, y, z / peak, light, tint(Math.round(z / peak * 40) / 40), moves(index, x, y, z, stir, time)]);
-        if (!look) put(x, y, z, light, stir, z / peak, large ? large.left(index) : 1);
+        listed.push([index, x, y, z / peak, light, tint(z / peak, light, db), moves(index, x, y, z, stir, time)]);
+        if (!look) put(x, y, z, light, stir, db, z / peak, large ? large.left(index) : 1);
       }
       if (large) { // its one ball, and its globe beyond all that is in it
-        const { place: [x, y, z], tone, light, stir, middle, reach, strong } = large, [depth, colour] = put(x, y, z, light, stir, tone);
+        const { place: [x, y, z], tone, light, stir, middle, reach, strong, db } = large, [depth, colour] = put(x, y, z, light, stir, db, tone);
         things.push({ depth: Math.max(depth, toEye(L.b, middle)[2]) + 0.4, draw: () => globe(L, middle, reach, colour, strong) });
       }
     }
@@ -1448,8 +1452,8 @@ void main() {
     const look = heatLook(), ears = state && state.ears, heat = look && heatDrawn(L, look, now, true, Dome.DISTANCE, ears); // the heat map, in place of all that is heard
     const listed = [], beyond = [], before = [], shadows = [], marks = info.marks || "all";
     const large = state && largeNow(state, info, look, true);
-    const put = (centre, z, light, stir, left = 1) => {
-      const colour = tint(Math.round(z * 40) / 40), depth = Dome.ahead(L, centre);
+    const put = (centre, z, light, stir, db, left = 1) => {
+      const colour = tint(z, light, db), depth = Dome.ahead(L, centre);
       if (light <= 0.004) return colour;
       const strong = (marks === "all" ? 1 : marks === "moving" ? stir || 0 : 0) * left * appear * (1 - Dome.lying(L)), group = depth > 0 ? beyond : before;
       const [px, py, near] = project(L, centre), foot = project(L, [centre[0], centre[1], 0]), edge = L.F * Dome.EDGE / near;
@@ -1473,13 +1477,13 @@ void main() {
       group.push([depth, () => sphere(L, centre, Dome.BALL, colour, light * left * appear)]);
       return colour;
     };
-    for (const [index, x, y, z, light, stir] of state ? state.objects : []) {
+    for (const [index, x, y, z, light, stir, db] of state ? state.objects : []) {
       if (light <= 0.004) continue;
-      listed.push([index, x, y, z, light, tint(Math.round(z * 40) / 40), moves(index, x, y, z, stir, time)]);
-      if (!look) put(Dome.around(x, y, z), z, light, stir, large ? large.left(index) : 1);
+      listed.push([index, x, y, z, light, tint(z, light, db), moves(index, x, y, z, stir, time)]);
+      if (!look) put(Dome.around(x, y, z), z, light, stir, db, large ? large.left(index) : 1);
     }
     if (large) {
-      const { place, tone, light, stir, middle, reach, strong } = large, colour = put(place, tone, light, stir);
+      const { place, tone, light, stir, middle, reach, strong, db } = large, colour = put(place, tone, light, stir, db);
       beyond.push([Infinity, () => globe(L, middle, reach, colour, strong * appear)]);
     }
     const all = (group) => () => group.sort((a, b) => b[0] - a[0]).forEach((each) => each[1]());
@@ -1516,7 +1520,7 @@ void main() {
   function largeNow(state, info, look, dome) {
     if (!state.large || !info.sizes || look || state.large.dome !== dome) return null;
     const { n, parts } = state.large;
-    return { place: n.slice(0, 3), tone: n[3], light: n[4], stir: n[5], middle: n.slice(6, 9), reach: n[9], strong: n[10],
+    return { place: n.slice(0, 3), tone: n[3], light: n[4], stir: n[5], middle: n.slice(6, 9), reach: n[9], strong: n[10], db: n[11],
       left: (index) => 1 - (parts.get(index) || 0) ** 2 }; // what is left of an object's own ball
   }
   // The globe's lines (swell.py's CIRCLES and UPRIGHT) on a ball 1 wide: [how opaque, its points]
@@ -2941,8 +2945,11 @@ void main() {
       ]],
       [32361, [
         switchRow({ name: 32041, option: "objects_original", under: 32534 }),
-        colourRow({ name: 32321, option: "ball_colours", made: (fixed) => fixed.balls, least: 1, first: [9, 1],
-          ends: [32327, 32328], between: [32327, 32328, 32329, 32330] }),
+        choiceRow({ name: 32987, option: "objects_by_level", values: [false, true], words: [32021, 32988], unders: [32989, 32990] }),
+        shownWhen("ball_colours", colourRow({ name: 32321, option: "ball_colours", made: (fixed) => fixed.balls, least: 1, first: [9, 1],
+          ends: [32327, 32328], between: [32327, 32328, 32329, 32330] })),
+        shownWhen("ball_level_colours", colourRow({ name: 32321, option: "ball_level_colours", made: () => LOUDNESS.slice(1).map((s) => s[2]), least: 2, first: [5, 3, 0],
+          ends: [32334, 32335], between: [32311, 32312, 32313] })),
         choiceRow({ name: 32212, option: "object_marks", values: [2, 1, 0], words: [32051, 32376, 32049], unders: [32333, 32332, 32331] }),
         choiceRow({ name: 32598, option: "object_sizes", values: [true, false], words: [32601, 32600], unders: [32603, 32602] }),
       ]],
@@ -2961,6 +2968,14 @@ void main() {
         saidRow(32909), // nobody chooses it: it is there while Kodi plays for headphones
         choiceRow({ name: 32570, option: "binaural_look", values: [1, 2, 0], words: [32573, 32574, 32572], unders: [32576, 32577, 32575], pictures: DOME_PICTURES }),
         choiceRow({ name: 32578, option: "binaural_view", values: [0, 1, 2, 3, 4], words: [32580, 32581, 32536, 32537, 32538], unders: [32582, 32583, 32781, 32782, 32783] }),
+        slideRow({ name: 32584, option: "binaural_listener", least: 0, most: 100, step: 5, text: percent, under: 32585 }),
+      ]],
+      [32361, [
+        choiceRow({ name: 32987, option: "binaural_objects_by_level", values: [false, true], words: [32021, 32988], unders: [32991, 32990] }),
+        shownWhen("binaural_object_colours", colourRow({ name: 32321, option: "binaural_object_colours", made: () => LOUDNESS.slice(1).map((s) => s[2]), least: 2, first: [5, 3, 0],
+          ends: [32334, 32335], between: [32311, 32312, 32313] })),
+      ]],
+      [32481, [
         colourRow({ name: 32784, option: "binaural_base_colours", made: () => LOUDNESS.slice(1).map((s) => s[2]), least: 2, first: [5, 3, 0],
           ends: [32334, 32335], between: [32311, 32312, 32313], mine: 32786 }),
         colourRow({ name: 32785, option: "binaural_height_colours", made: (fixed) => fixed.heights.map((s) => s[1]), least: 2, first: [12, 14, 15],
@@ -2970,7 +2985,6 @@ void main() {
         switchRow({ name: 32796, option: "binaural_headphones", unders: [32801, 32800] }),
         shownWhen("binaural_headphones", colourRow({ name: 32795, option: "binaural_headphone_colours", made: () => LOUDNESS.slice(1).map((s) => s[2]), least: 2, first: [5, 3, 0],
           ends: [32334, 32335], between: [32311, 32312, 32313], mine: 32786 })),
-        slideRow({ name: 32584, option: "binaural_listener", least: 0, most: 100, step: 5, text: percent, under: 32585 }),
       ]],
     ],
     window: () => [
@@ -3017,7 +3031,8 @@ void main() {
   const OPTION_WHEN = { seat_opacity: () => option("seat") !== 3, screen_opacity: () => option("screen") !== false,
     speaker_stands: () => option("room") === 2, logo_inside: () => option("logo") !== false,
     logo_opacity: () => option("logo") !== false, channels_opacity: () => option("channels") !== false,
-    binaural_headphones: () => option("binaural_headphones") !== false };
+    binaural_headphones: () => option("binaural_headphones") !== false, binaural_object_colours: () => option("binaural_objects_by_level") === true,
+    ball_colours: () => option("objects_by_level") !== true, ball_level_colours: () => option("objects_by_level") === true };
   const optionRows = []; // [the row, what shows it again]
   let optionsMade = "";
   function refreshOptions() {

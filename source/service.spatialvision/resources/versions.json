@@ -1,6 +1,120 @@
 {
   "versions": [
     {
+      "version": "1.1.2",
+      "date": "2026-12-28",
+      "notes": [
+        {
+          "section": "sound",
+          "en": [
+            "Colour of the objects: by height or by volume, set separately for the 3D scene and the binaural view"
+          ],
+          "fr": [
+            "Couleur des objets : selon la hauteur ou le volume, avec un réglage séparé pour la scène 3D et le binaural"
+          ],
+          "de": [
+            "Farbe der Objekte: nach Höhe oder Lautstärke, getrennt einstellbar für die 3D-Szene und die Binauralansicht"
+          ],
+          "es": [
+            "Color de los objetos: según la altura o el volumen, con un ajuste propio para la escena 3D y la vista binaural"
+          ],
+          "it": [
+            "Colore degli oggetti: in base all'altezza o al volume, con impostazioni separate per la scena 3D e la vista binaurale"
+          ],
+          "hu": [
+            "Objektumok színe: magasság vagy hangerő szerint, külön beállítással a 3D jelenethez és a binaurális nézethez"
+          ]
+        },
+        {
+          "section": "interface",
+          "en": [
+            "Quick close: choose which views the Back button closes without stopping the video",
+            "Shorter settings: the views of the selector and the HDR tools now have lists of their own"
+          ],
+          "fr": [
+            "Fermeture rapide : choisissez les vues que la touche Retour ferme sans arrêter la vidéo",
+            "Réglages plus courts : les vues du sélecteur et les outils HDR ont chacun leur propre liste"
+          ],
+          "de": [
+            "Schnelles Schließen: Wählen Sie, welche Ansichten die Zurück-Taste schließt, ohne das Video zu stoppen",
+            "Kürzere Einstellungen: Die Ansichten der Auswahl und die HDR-Tools haben jeweils eine eigene Liste"
+          ],
+          "es": [
+            "Cierre rápido: elija qué vistas cierra el botón Atrás sin detener el vídeo",
+            "Ajustes más cortos: las vistas del selector y las herramientas HDR tienen su propia lista"
+          ],
+          "it": [
+            "Chiusura rapida: scegliete quali viste chiude il tasto Indietro senza fermare il video",
+            "Impostazioni più brevi: le viste del selettore e gli strumenti HDR hanno un elenco proprio"
+          ],
+          "hu": [
+            "Gyors bezárás: kiválasztható, mely nézeteket zárja be a Vissza gomb a videó leállítása nélkül",
+            "Rövidebb beállítások: a választó nézetei és a HDR-műszerek saját listát kaptak"
+          ]
+        },
+        {
+          "section": "web",
+          "en": [
+            "“Quick close” and “Colour by” options, and folding lists in the settings",
+            "Binaural settings in the same order as in Kodi"
+          ],
+          "fr": [
+            "Options « Fermeture rapide » et « Couleur selon », et listes repliables dans les réglages",
+            "Réglages du binaural dans le même ordre que dans Kodi"
+          ],
+          "de": [
+            "Optionen „Schnelles Schließen“ und „Farbe nach“ sowie aufklappbare Listen in den Einstellungen",
+            "Binaural-Einstellungen in derselben Reihenfolge wie in Kodi"
+          ],
+          "es": [
+            "Opciones «Cierre rápido» y «Color según», y listas plegables en los ajustes",
+            "Ajustes binaurales en el mismo orden que en Kodi"
+          ],
+          "it": [
+            "Opzioni «Chiusura rapida» e «Colore in base a», ed elenchi richiudibili nelle impostazioni",
+            "Impostazioni binaurali nello stesso ordine di Kodi"
+          ],
+          "hu": [
+            "„Gyors bezárás” és „Színezés alapja” lehetőség, valamint összecsukható listák a beállításokban",
+            "A binaurális beállítások sorrendje megegyezik a Kodiban láthatóval"
+          ]
+        },
+        {
+          "section": "fixes",
+          "en": [
+            "PM4K for Plex: the Back button closes the view shown without stopping the video",
+            "Settings: the preview of the view selector shows every view offered, “My views” included",
+            "Web interface: the word “Size” is now translated in the HDR analysis"
+          ],
+          "fr": [
+            "PM4K pour Plex : la touche Retour ferme la vue affichée sans arrêter la vidéo",
+            "Réglages : l'aperçu du sélecteur affiche toutes les vues proposées, y compris « Mes vues »",
+            "Interface web : le mot « Taille » est maintenant traduit dans l'analyse HDR"
+          ],
+          "de": [
+            "PM4K für Plex: Die Zurück-Taste schließt die angezeigte Ansicht, ohne das Video zu stoppen",
+            "Einstellungen: Die Vorschau der Ansichtsauswahl zeigt alle angebotenen Ansichten, auch „Meine Ansichten“",
+            "Weboberfläche: Das Wort „Größe“ ist in der HDR-Analyse jetzt übersetzt"
+          ],
+          "es": [
+            "PM4K para Plex: el botón Atrás cierra la vista mostrada sin detener el vídeo",
+            "Ajustes: la vista previa del selector muestra todas las vistas ofrecidas, incluida «Mis vistas»",
+            "Interfaz web: la palabra «Tamaño» ya está traducida en el análisis HDR"
+          ],
+          "it": [
+            "PM4K per Plex: il tasto Indietro chiude la vista mostrata senza fermare il video",
+            "Impostazioni: l'anteprima del selettore mostra tutte le viste proposte, comprese «Le mie viste»",
+            "Interfaccia web: la parola «Scala» è ora tradotta nell'analisi HDR"
+          ],
+          "hu": [
+            "PM4K Plexhez: a Vissza gomb a videó leállítása nélkül bezárja a látható nézetet",
+            "Beállítások: a nézetválasztó előnézete minden elérhető nézetet mutat, a „Saját nézetek” csempét is",
+            "Webes felület: a „Méret” szó már le van fordítva a HDR-elemzésben"
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.1.1",
       "date": "2026-12-27",
       "notes": [

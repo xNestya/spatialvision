@@ -2759,3 +2759,75 @@ msgstr "Si aggiunge all'opacità della vista 3D e delle info riproduzione con us
 msgctxt "#32973"
 msgid "Extra brightness in HDR"
 msgstr "Luminosità aggiuntiva in HDR"
+
+msgctxt "#32974"
+msgid "Quick close"
+msgstr "Chiusura rapida"
+
+msgctxt "#32975"
+msgid "Back closes this view, the video goes on"
+msgstr "Indietro chiude questa vista, il video continua"
+
+msgctxt "#32976"
+msgid "Back keeps its usual role, the shortcut closes this view"
+msgstr "Indietro mantiene la sua funzione, il tasto rapido chiude questa vista"
+
+msgctxt "#32977"
+msgid "All views"
+msgstr "Tutte le viste"
+
+msgctxt "#32978"
+msgid "No view"
+msgstr "Nessuna vista"
+
+msgctxt "#32979"
+msgid "1 view"
+msgstr "1 vista"
+
+msgctxt "#32980"
+msgid "%d views"
+msgstr "%d viste"
+
+msgctxt "#32981"
+msgid "The views that the Back button closes while the video goes on"
+msgstr "Le viste che il tasto Indietro chiude senza fermare il video"
+
+msgctxt "#32982"
+msgid "All tools"
+msgstr "Tutti gli strumenti"
+
+msgctxt "#32983"
+msgid "No tool"
+msgstr "Nessuno strumento"
+
+msgctxt "#32984"
+msgid "1 tool"
+msgstr "1 strumento"
+
+msgctxt "#32985"
+msgid "%d tools"
+msgstr "%d strumenti"
+
+msgctxt "#32986"
+msgid "The views that the shortcut key offers"
+msgstr "Le viste proposte dal tasto rapido"
+
+msgctxt "#32987"
+msgid "Colour by"
+msgstr "Colore in base a"
+
+msgctxt "#32988"
+msgid "Volume"
+msgstr "Volume"
+
+msgctxt "#32989"
+msgid "The colour tells how high the object is"
+msgstr "Il colore indica l'altezza dell'oggetto"
+
+msgctxt "#32990"
+msgid "The colour tells how loud the object is"
+msgstr "Il colore indica il volume dell'oggetto"
+
+msgctxt "#32991"
+msgid "The object's height, with the colours of the 3D scene"
+msgstr "L'altezza dell'oggetto, con i colori della scena 3D"

@@ -434,14 +434,15 @@ class Objects(_Board):
         return -SOON < when - self._moved.get(index, -1e9) < MOVING_FOR
 
     def look(self, heard, when):
-        """`heard`: [(index, (x, y, z), how opaque its ball is, whether it is on its way)]: what is drawn, None if that is what there was."""
+        """`heard`: [(index, (x, y, z), its ball's light, whether it is on its way)]: what is drawn, None if that is what there was."""
         at, k = self.at, self.at["k"]
         gone = when - self._when if self._when is not None else -1.0
         soon = 1.0 - math.exp(-gone / EASE) if 0.0 <= gone < 0.5 else 1.0
         self._when = when
         crowd = min(1.0, math.sqrt(MANY / max(1.0, len(heard))))
         inset, half, found, seen = 16.0 * k + 2.0, at["s"] / 2.0, [], {}
-        for index, (x, y, z), light, stir in sorted(heard, key=lambda one: one[0]):
+        tones = {index: tuple(round(255 * c) for c in light[1:]) for index, _, light, _ in heard if len(light) > 1}  # how loud it is tells it
+        for index, (x, y, z), (light, *_), stir in sorted(heard, key=lambda one: one[0]):
             to = (LEAST_R + MORE_R * min(1.0, max(0.0, light))) * k * crowd
             r, dx, dy = self._seen.get(index, (to, None, None))
             r += (to - r) * soon
@@ -455,7 +456,7 @@ class Objects(_Board):
             seen[index] = r, dx, dy
             x, y = min(room[2], max(room[0], x + dx)), min(room[3], max(room[1], y + dy))
             discs.append((round(z, 2), index, round(x * whole) / whole, round(y * whole) / whole, round(r * whole) / whole, round(light, 1),
-                          s.rgb(round(z * 40) / 40.0), moving))
+                          tones.get(index) or s.rgb(round(z * 40) / 40.0), moving))
         self._seen = seen
         if self._counts is None or not 0.0 <= when - self._counts[0] < COUNT_EACH:
             moving = sum(one[-1] for one in discs)
@@ -613,8 +614,8 @@ class Boards:
         found, peak = [], scene.peak
         for index in sorted(scene.visible(when)):
             if index < s.MAX_OBJECTS:
-                light, place = scene.lights(index, when, s.LOOK, 1)[0][0], scene.place(index, when)
-                if place and light > SEEN_LEAST:
+                light, place = scene.lights(index, when, s.LOOK, 1)[0], scene.place(index, when)
+                if place and light[0] > SEEN_LEAST:
                     found.append((index, (place[0], place[1], place[2] / peak), light, scene.stirs(index, when, s.LOOK, 1)[0] > STIRS))
         return found
 

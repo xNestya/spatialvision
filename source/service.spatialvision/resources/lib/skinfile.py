@@ -28,6 +28,7 @@ FIRST_ID = 3000  # as Kodi numbers the controls a script adds
 PREFIX = "spatialvision-window-"  # the folders the files are in
 FORGOTTEN = 3600.0  # seconds after which such a folder is one of a Kodi that did not end well
 KEPT = 1.0  # seconds a closed window is kept: another add-on may just be reading the window on top
+OURS = "spatialvision.ours"  # a property of each window of ours: in the others, the key that goes back is ours while a view is there (remotekey.Above)
 RIGHT, CENTRE_X = 0x1, 0x2  # Kodi's XBFONT_*, in an alignment
 
 _KEPT = []  # (a window closed, when)
@@ -252,6 +253,7 @@ class Window(xbmcgui.WindowXMLDialog):
                 return
             self._state = "written"
             lines = ['<?xml version="1.0" encoding="UTF-8"?>\n<window type="dialog">\n<controls>\n']
+            self.setProperty(OURS, "yes")
             within = []  # the groups being written
             for control in self._made:
                 path = control.group.path() if control.group else []

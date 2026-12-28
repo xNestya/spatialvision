@@ -76,6 +76,7 @@ def address():
         with open(picture, "wb") as file:
             file.write(qr.png(link))
     window = _Address(link.rstrip("/"), picture, (words(32057), words(32058)))
+    window.setProperty(skinfile.OURS, "yes")
     window.doModal()
     skinfile.keep(window)
 

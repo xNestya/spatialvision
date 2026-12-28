@@ -1100,11 +1100,12 @@ def alpha(level_db):
     return FAINT + (1.0 - FAINT) * loud if loud > 0.0 else 0.0
 
 
-def heard(level_db):
+def heard(level_db, stops=None):
     """(opacity, red, green, blue), 0 to 1, of a speaker that loud."""
+    stops = stops or LOUDNESS
     if level_db <= SILENT_DB:
-        return (0.0,) + tuple(c / 255.0 for c in DARK)
-    for (low, faint, dull), (high, strong, bright) in zip(LOUDNESS, LOUDNESS[1:]):
+        return (0.0,) + tuple(c / 255.0 for c in (DARK if stops is LOUDNESS else stops[0][2]))
+    for (low, faint, dull), (high, strong, bright) in zip(stops, stops[1:]):
         if level_db <= high:
             break
     part = min(1.0, (level_db - low) / (high - low))
@@ -1114,12 +1115,31 @@ def heard(level_db):
 
 
 # The objects' colours from ear height to the ceiling: cool, then warm overhead, unless others are
-# chosen (colours.py; the viewer sets them with set_ball_colours).
+# chosen (colours.py; the viewer sets them with set_ball_colours). Or none of these, but the colours of how loud
+# they are, as the speakers': (dB, opacity, colour) from quiet to loud.
 _BALL_COLOURS = [(64, 196, 255), (255, 170, 48)]
+_BALL_LEVELS = []
 
 
-def set_ball_colours(rgbs):
-    _BALL_COLOURS[:] = [tuple(int(c) for c in each) for each in rgbs] or [(64, 196, 255), (255, 170, 48)]
+def by_level(told):
+    """Whether these (colours.ball_look()) are the colours of how loud an object is."""
+    return bool(told) and isinstance(told[0][2], (list, tuple))
+
+
+def set_ball_colours(told):
+    _BALL_LEVELS[:] = [(level, opacity, tuple(rgb)) for level, opacity, rgb in told] if by_level(told) else []
+    if not _BALL_LEVELS:
+        _BALL_COLOURS[:] = [tuple(int(c) for c in each) for each in told] or [(64, 196, 255), (255, 170, 48)]
+
+
+def ball_light(opacity, level_db):
+    """An object's light (Scene.light()): with its colour, if how loud it is tells that."""
+    return (opacity, *heard(level_db, _BALL_LEVELS)[1:]) if _BALL_LEVELS else (opacity,)
+
+
+def ball_tint(z, light):
+    """(red, green, blue), 0 to 1, of an object at that height that has this light."""
+    return tuple(light[1:]) if len(light) > 1 else tuple(c / 255.0 for c in rgb(z))
 
 
 def rgb(z):
@@ -1512,7 +1532,8 @@ class Scene:
                 if not entry["fixed"] and self.paths[index].at(self.known) is not None}
 
     def light(self, index, when):
-        """(opacity,) at that film time, or (opacity, red, green, blue) of a speaker."""
+        """(opacity,) at that film time, or (opacity, red, green, blue) of a speaker, and of an object whose colour tells how loud
+        it is (ball_light())."""
         if index >= MAX_OBJECTS:
             if not self._times:
                 return heard(SILENT_DB)
@@ -1527,8 +1548,8 @@ class Scene:
         around = int(BLINK / step)
         whens = [start + step * k for k in range(-around, count + around)]
         # A channel is only heard from the speakers.
-        shown = [None if self._role(index, when) else alpha(level_db)
-                 for when, level_db in zip(whens, self.levels(index, whens))]
+        levels = self.levels(index, whens)
+        shown = [None if self._role(index, when) else alpha(level_db) for when, level_db in zip(whens, levels)]
         lit = None  # the last step at which it is seen
         for k, opacity in enumerate(shown):
             if opacity is None:
@@ -1537,7 +1558,7 @@ class Scene:
                 if lit is not None and 1 < k - lit <= around + 1:
                     shown[lit + 1:k] = [FAINT] * (k - lit - 1)
                 lit = k
-        return [(opacity or 0.0,) for opacity in shown[around:around + count]]
+        return [ball_light(opacity or 0.0, level_db) for opacity, level_db in zip(shown[around:around + count], levels[around:])]
 
     def stirs(self, index, start, step, count):
         """0 to 1, at so many film times from `start` on: whether it is on its way."""

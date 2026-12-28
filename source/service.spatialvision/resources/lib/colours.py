@@ -2,10 +2,12 @@
 
 The settings keep them as words (colourwindow.py writes them):
   ball_colours  "default;9,1" or "custom;9,1": the colours from ear height to the ceiling, 1 to 4
+  objects_by_level, ball_level_colours  true: how loud an object is tells its colour, not how high; as speaker_colours then
   speaker_colours  "default;5,3,0" or "custom;...": as the speakers light up, quiet to loud, 2 to 4
   binaural_base_colours, binaural_height_colours  as speaker_colours, of the binaural view's channels: those at ear height, and
                 those up high; binaural_bass_colours (1 to 4), binaural_headphone_colours: of the bass, all around the listener, and
                 of the headphones' lights. All but those up high have the speakers' colours unless one's own are chosen
+  binaural_objects_by_level, binaural_object_colours  the same there, of the objects around the listener
   heat_colours  0 the VU meter, 1 the weather map, 2 one's own, 3 neon; heat_custom "5,3,1,0", 2 to 4 colours
 Each colour is its number in CHOICES, as the windows show them, with a name (string 32340 on).
 No Kodi import here: the tests and the web page's server share it.
@@ -77,6 +79,12 @@ def ball_rgbs(custom, chosen):
     return [CHOICES[number] for number in chosen] if custom else list(BALLS)
 
 
+def ball_look(by_level, heights, levels, speakers, stops):
+    """The objects' colours as scene.set_ball_colours() takes them. `heights`: ball_setting(); `by_level`: how loud they are tells
+    them, by `levels`: speaker_setting() of ball_level_colours: the speakers' own (`speakers`), unless one's own are wanted."""
+    return (loudness(*levels, stops) if levels[0] else tuple(speakers)) if by_level else ball_rgbs(*heights)
+
+
 def speaker_setting(text, first=SPEAKER_FIRST, least=2):
     """(whether one's own colours are wanted, their numbers) from the setting speaker_colours, or one of LAYERS."""
     mode, _, chosen = (text or "").partition(";")
@@ -104,7 +112,8 @@ def loudness(custom, chosen, stops):
 
 # What has colours of its own in the binaural view: its setting, what one's own are at first, how many at the least
 LAYERS = {"base": ("binaural_base_colours", SPEAKER_FIRST, 2), "height": ("binaural_height_colours", HEIGHT_FIRST, 2),
-          "bass": ("binaural_bass_colours", SPEAKER_FIRST, 1), "phones": ("binaural_headphone_colours", SPEAKER_FIRST, 2)}
+          "bass": ("binaural_bass_colours", SPEAKER_FIRST, 1), "phones": ("binaural_headphone_colours", SPEAKER_FIRST, 2),
+          "objects": ("binaural_object_colours", SPEAKER_FIRST, 2)}
 
 
 def layer_setting(addon, name):
@@ -114,7 +123,7 @@ def layer_setting(addon, name):
 
 
 def layers(chosen, speakers, stops):
-    """The binaural view's colours: {"base", "bass", "phones": (dB, opacity, colour) stops; "height": (dB, colour) ones}. `chosen`:
+    """The binaural view's colours: {"base", "bass", "phones", "objects": (dB, opacity, colour) stops; "height": (dB, colour) ones}. `chosen`:
     layer_setting() of each of LAYERS; `speakers`: the speakers' own stops; `stops`: scene.LOUDNESS_MADE."""
     return {name: heights(custom, own, stops) if name == "height" else loudness(custom, own, stops) if custom else tuple(speakers)
             for name, (custom, own) in chosen.items()}

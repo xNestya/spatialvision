@@ -90,6 +90,11 @@ def units(language):
     return UNITS.get(language, ("nit", "nits", "bits"))
 
 
+def many(say, some, whole, texts):
+    """« 5 vues »: how many of them; `texts`: the numbers of « Toutes les vues », « Aucune vue », « 1 vue » and « %d vues »."""
+    return say(texts[0 if some == whole else 1 if not some else 2 if some == 1 else 3]).replace("%d", str(some))
+
+
 def percent(say, value):
     """"100%" in English, "100 %" in French."""
     return ("%d %%" if language_of(say) in SPACED else "%d%%") % value

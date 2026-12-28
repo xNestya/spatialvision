@@ -283,7 +283,7 @@ class Stage:
         """{rule: ...} of the one ball a sound that grows has, and its "globe" (globe.py)."""
         found, light, stir = large
         middle, around, reach, strong = swell.in_room(scene, found, when, self.cube, self.ball)
-        parts = self._seen(scene, middle, light, stir, swell.tone(middle[2] / scene.peak))
+        parts = self._seen(scene, middle, s.ball_light(light, found.level), stir, swell.tone(middle[2] / scene.peak))
         parts["globe"] = swell.GLOBE, around, reach, parts["ball"][4:7], strong
         parts["beyond"] = self._seated and s.beyond_seat(middle)
         if self.object_lines == "none":
@@ -291,7 +291,7 @@ class Stage:
         return parts
 
     def _seen(self, scene, place, light, stir, tone=None):
-        """{rule: ...} of a ball at that place; `tone`: another height's colour."""
+        """{rule: ...} of a ball at that place, `light` as Scene.light() has it; `tone`: another height's colour."""
         x, y, z = place
         k, (left, top, _, _) = self.scale, self.box
         across, up, near = s.project(*s.lifted(x, y, z, self.cube))
@@ -299,10 +299,10 @@ class Stage:
         floor = below
         if abs(x) > s.BESIDE or abs(y) > s.BESIDE:
             line_x, floor = s.foot(x, y, self._bases)
-        tint = tuple(c / 255.0 for c in s.rgb(z / scene.peak if tone is None else tone))
+        tint = s.ball_tint(z / scene.peak if tone is None else tone, light)
         part = near * self.ball / BALL
         middle, size = across * k - left, self.ball_px * part
-        found = {"ball": (middle - size / 2, up * k - top - size / 2, size, size, *tint, light)}
+        found = {"ball": (middle - size / 2, up * k - top - size / 2, size, size, *tint, light[0])}
         line = floor - up - near * self.edge
         if stir > 0.0 and line > 1.0 and (z > EAR or s.FLOATING):  # in the high room all of them are up in the air
             tall, wide, high = self.stem * max(0.002, line / STEM), self.shade[0] * part, self.shade[1] * part
@@ -414,7 +414,7 @@ def larges(scene, whens):
 
 def balls_of(scene, whens, ball, stirred, large=()):
     """(what is seen at those film times, a little apart and in order: scene.visible(), {object: [`ball(scene, index, when,
-    how opaque, how much on its way, seconds between two)` of each, None while it is not seen]}). `stirred`: whether it matters
+    its light, how much on its way, seconds between two)` of each, None while it is not seen]}). `stirred`: whether it matters
     how much it is on its way. `large`: larges()'s; the objects that are in such a sound give way to its one ball, whose light
     is told there."""
     first, last, count = whens[0], whens[-1], len(whens)
@@ -435,8 +435,8 @@ def balls_of(scene, whens, ball, stirred, large=()):
                         one[1] = max(one[1], lights[k][0] * (1.0 - (1.0 - part) ** 2))
                         stirs = list(stirs or [1.0] * count)
                         one[2] = max(one[2], stirs[k] if lights[k][0] > 0.0 else 0.0)
-                        lights[k], stirs[k] = (lights[k][0] * (1.0 - part * part),), stirs[k] * (1.0 - part * part)
-                balls[index] = [ball(scene, index, when, light[0], stirs[k] if stirs else 1.0, step) if light[0] > 0.0 else None
+                        lights[k], stirs[k] = (lights[k][0] * (1.0 - part * part), *lights[k][1:]), stirs[k] * (1.0 - part * part)
+                balls[index] = [ball(scene, index, when, light, stirs[k] if stirs else 1.0, step) if light[0] > 0.0 else None
                                 for k, (when, light) in enumerate(zip(whens, lights))]
     return seen, balls
 

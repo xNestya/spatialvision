@@ -105,8 +105,8 @@ class Dome:
                                   [[0.85 * each + 0.15 for each in light[1:]] for light in lights])
 
     def _ball(self, scene, index, when, light, stir, step):
-        """[([its shadow], [(whether they are beyond the listener, how far beyond, [its line, itself])])] of an object then, as
-        opaque as `light`; more than one if it goes fast (stage.way()). Its line ends in the middle of its shadow, but what the
+        """[([its shadow], [(whether they are beyond the listener, how far beyond, [its line, itself])])] of an object then, with
+        that light; more than one if it goes fast (stage.way()). Its line ends in the middle of its shadow, but what the
         listener hides of it is drawn beyond them: from where it goes into them on, or all of it behind them."""
         path = scene.paths[index]
 
@@ -124,13 +124,13 @@ class Dome:
         found, light, stir = large
         middle, high, around, reach, strong = swell.on_dome(scene, found, when)
         high = swell.tone(high)
-        tint = tuple(c / 255.0 for c in s.rgb(high))
-        return self._drawn([middle], high, light, stir), [(swell.GLOBE, around, reach, tint, strong)]
+        light = s.ball_light(light, found.level)
+        return self._drawn([middle], high, light, stir), [(swell.GLOBE, around, reach, s.ball_tint(high, light), strong)]
 
     def _drawn(self, places, high, light, stir):
         """_ball()'s: what is at these places, one after the other, as high in the film's room as that."""
         project = self.camera.project
-        tint, stir = tuple(c / 255.0 for c in s.rgb(high)), stir if self.object_lines != "none" else 0.0
+        tint, stir = s.ball_tint(high, light), stir if self.object_lines != "none" else 0.0
         stir *= 1.0 - self.camera.lying  # from above, all is over its place on the disc
         zoom = self.camera.size
         ball, edge, thick = dome.BALL * zoom, EDGE * zoom, LINE * zoom
@@ -146,7 +146,7 @@ class Dome:
         for x, y, z in places:
             (across, up, near), (foot_x, foot, flat) = project(x, y, z), project(x, y, 0.0)
             size, depth, shade, parts = ball * near * k, self.camera.beyond(x, y, z), [], []
-            mine = [("ball.png", across * k - left - size / 2, up * k - top - size / 2, size, size, *tint, share(light))]
+            mine = [("ball.png", across * k - left - size / 2, up * k - top - size / 2, size, size, *tint, share(light[0]))]
             if stir > 0.0 and foot - up > CLOSE * edge * near:
                 wide = 2.0 * SHADOW * self.camera.focal / dome.DISTANCE * flat
                 high = wide * self.camera.slant(x, y)

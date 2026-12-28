@@ -44,7 +44,7 @@ SHORT = {"general.prefer_truehd": 32897, "general.read_twice": 32899}  # names f
 SOON, LATER = 0.15, 1.2  # seconds from a change until it is written; for those of « Général », some of which make the service begin again
 IDLE = 90.0  # without a key after which it goes
 SLIDES = 260  # milliseconds in which all of it goes to the other side
-WITH = {"speakers": "scene", "scene": "scene", "heat": "heat", "binaural": "binaural", "window": "window", "picture": "picture", "general": None}
+WITH = {"speakers": "scene", "scene": "scene", "heat": "heat", "binaural": "binaural", "window": "window", "picture": "picture", "general": None, "menu": None, "back": None, "tools": "picture"}
 OPENS = {"scene": "scene", "heat": "heat", "hdr": "picture", "wide": "picture", "tools": "picture", "board": "picture", "playback": "window"}
 
 
@@ -72,7 +72,7 @@ class Side(Lines):
         self.rows = Rows(addon, self._paints, self.across)
         self.rows.speak(self.c)
         self.tab, self.place = tab if tab in allsettings.TABS else "scene", "tabs"  # or "rows"
-        self.at, self.top = dict.fromkeys(allsettings.TABS, 0), dict.fromkeys(allsettings.TABS, 0)
+        self.at, self.top = ({name: 0 for name in (*allsettings.TABS, *allsettings.INSIDE)} for _ in range(2))
         self.item = self.tab  # of the tabs' list, the one the remote is on
         self.touched, self._due, self.shows, self._right = time.monotonic(), None, "", False  # `shows`: what the service was told, "" for nothing yet
         self._writing = threading.Lock()
@@ -157,7 +157,7 @@ class Side(Lines):
     def _tab(self):
         """What is above the rows, or above the tabs."""
         c, said, seen = self.c, self.rows.said, {self.place}
-        text = "[B]%s[/B]" % said.say(allsettings.TAB_WORD[self.tab] if self.place == "rows" else 32894)
+        text = "[B]%s[/B]" % said.say(allsettings.TAB_WORD[allsettings.whose(self.tab)] if self.place == "rows" else 32894)
         self.put("title", text=text)
         if self.tab == "speakers" and self.place == "rows":
             self.put("number", text=said.number(c))
@@ -189,7 +189,7 @@ class Side(Lines):
         lines = self._wrapped(say(32639) if held else said.row(c, row)[2], "head", EACH, len(UNDER))
         for k in range(len(UNDER)):
             self.put("under%d" % k, text=lines[k] if k < len(lines) else "")
-        keys = [(say(32876), say(32893))]
+        keys = [(say(32876), say(allsettings.TAB_WORD[allsettings.INSIDE[self.tab]] if self.tab in allsettings.INSIDE else 32893))]
         if c.opens(row):
             keys.append(("OK", say(32869)))
         elif c.picture.grid and c.picture.at in c.picture.places():
@@ -231,7 +231,11 @@ class Side(Lines):
                 if self.place == "tabs":
                     self.close()
                     return
-                self.place, self.item = "tabs", self.tab
+                if self.tab in allsettings.INSIDE:  # from a list to the row that opened it
+                    row, self.tab = allsettings.opener(self.tab), allsettings.whose(self.tab)
+                    self.item, self.at[self.tab] = self.tab, self.c.rows(self.tab).index(row)  # a tool may have brought one before it
+                else:
+                    self.place, self.item = "tabs", self.tab
             elif code in (PAGE_UP, PAGE_DOWN, NEXT, PREVIOUS):
                 self._turn(1 if code in (PAGE_DOWN, NEXT) else -1)
             elif self.place == "tabs":
@@ -261,11 +265,16 @@ class Side(Lines):
         return allsettings.TABS[(allsettings.TABS.index(tab) + way) % len(allsettings.TABS)]
 
     def _turn(self, way):
-        self.place, self.tab = "rows", self._beside(self.tab, way)
+        self.place, self.tab = "rows", self._beside(allsettings.whose(self.tab), way)
 
     def _changed(self, row, code):
         """The row's next value or the one before; what it opens, if it is one of those that do."""
         c, at = self.c, self._place_of(row)
+        if row in allsettings.LISTS:
+            if code != GO_LEFT:
+                self.tab = allsettings.LISTS[row]
+                self.at[self.tab] = 0
+            return None
         if c.opens(row):
             return allsettings.RUNS[row] if code != GO_LEFT else None
         if code == SELECT and c.part(row)[0] is c.picture:
@@ -283,7 +292,7 @@ class Side(Lines):
 
     def _change(self):
         """To be written soon, for it to be seen on the video."""
-        self._due = time.monotonic() + (LATER if self.tab == "general" else SOON)
+        self._due = time.monotonic() + (LATER if allsettings.whose(self.tab) == "general" else SOON)
 
     def write(self, only_due=False):
         """Keep what was changed so far."""

@@ -22,7 +22,7 @@
  */
 "use strict";
 const Page = (() => {
-  const parts = {}, ears = {};
+  const parts = {}, ears = {}, unfolded = new Set();
   let saying = 0;
   return {
     part(name, what) { if (what) parts[name] = what; return parts[name]; },
@@ -45,6 +45,19 @@ const Page = (() => {
       t.textContent = words; t.hidden = false;
       clearTimeout(saying); saying = setTimeout(() => { t.hidden = true; }, seconds * 1000);
     },
+    /** A line of the settings that a touch unfolds: {head, box: what it holds, say(its name, how many of these are on)}. It stays as it was
+        left, known by `id`, though the settings are made again. */
+    fold(id) {
+      const head = document.createElement("button"), box = document.createElement("div");
+      head.type = "button"; head.className = "fold"; head.innerHTML = "<span></span><em></em>" + Icons.svg("down"); box.className = "folded";
+      const turn = () => { box.hidden = !unfolded.has(id); head.setAttribute("aria-expanded", String(!box.hidden)); };
+      head.addEventListener("click", () => { if (!unfolded.delete(id)) unfolded.add(id); turn(); });
+      turn();
+      const say = (name, many) => { const [a, b] = head.children; if (a.textContent !== name) a.textContent = name; if (b.textContent !== many) b.textContent = many; };
+      return { head, box, say };
+    },
+    /** « 5 vues », « Toutes les vues », « Aucune vue »: `words`, the beginning of their names in Lang. */
+    many: (words, some, whole) => (some === whole ? Lang.t(words + "_all") : some ? Lang.n(words + "_some", some) : Lang.t(words + "_none")),
   };
 })();
 

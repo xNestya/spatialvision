@@ -48,7 +48,7 @@ PANEL = (round((VIEW_X + 1920 - s.PANEL_W * SCALE) / 2), 128)  # where the panel
 FILM = (VIEW_X + 44, 200, 928)  # the made-up film: left, top, width
 NOTE_Y = 772
 CHANNELS, WORDS_GAP = (0, 10, 80, 40), 18  # channels.png in the 3D view (tools/make_channels.py), and how far after the logo it begins
-PIECES = 20  # the preview's pictures, at the most
+PIECES = 26  # the preview's pictures, at the most: those of the selector with every view, one's own too, its frame the last
 LIVE = "live"  # in place of a file: that of the sounds, wherever it is
 
 
@@ -92,9 +92,9 @@ class _Preview:
             return "room"
         if tab == "binaural":
             return "dome"
-        if tab == "picture":
+        if allsettings.whose(tab) == "picture":
             return "picture"
-        if part == "menu":
+        if part in ("menu", "back"):
             return "menu"
         return "infos" if name == "infos_opacity" else "window"
 
@@ -140,7 +140,8 @@ class _Preview:
         if kind == "picture":
             return self._over(self._film.files(c.picture))
         if kind == "menu":
-            return self._over(self._menu.files(c.menu))
+            part, _, name = row.partition(".")
+            return self._over(self._menu.files(c.menu, name if part == "back" else ""))
         if kind == "infos":
             whole = (infosheet.LEFT, infosheet.TOP, infosheet.WIDE, infosheet.HIGH)
             found = [("infos_ground.png", whole, argb((255,) * 3, c.window.infos_opacity / 100.0)), ("infos_small.png", whole, WHITE)]
@@ -180,7 +181,7 @@ class _Preview:
     def note(self, c, kind):
         if kind == "picture" and (c.picture.held or c.picture.grid and c.picture.at in c.picture.places()):
             return self._say(32639 if c.picture.held else 32640)
-        if kind == "menu" and len(c.menu.offered) < 2:
+        if kind == "menu" and len(c.menu.whole()) < 2:
             return self._say(32621)
         return self._say(32395) if kind in ("window", "infos", "picture", "menu") else ""
 
@@ -196,7 +197,7 @@ class Page(Lines):
         self.rows = Rows(addon, self.paints, self.across)
         self.rows.speak(self.c)
         self.tab, self.place = tab if tab in allsettings.TABS else allsettings.TABS[0], "tabs"  # or "rows"
-        self.at, self.top = dict.fromkeys(allsettings.TABS, 0), dict.fromkeys(allsettings.TABS, 0)
+        self.at, self.top = ({name: 0 for name in (*allsettings.TABS, *allsettings.INSIDE)} for _ in range(2))
         self.item = self.tab  # of the column at the left, the one the remote is on
         self.preview = _Preview(media, profile, self.paints, self._more)
         self._latest = self._page = None  # the last live picture there is: (page, file, box); which one was asked for last
@@ -271,10 +272,10 @@ class Page(Lines):
             here = self.place == "tabs" and self.item == name
             self.put(name + "_off", text=text)
             self.put(name + "_on", text="[B]%s[/B]" % text if name in allsettings.TABS else text)
-            seen.add("%s_%s" % (name, "on" if here or name == self.tab else "off"))
+            seen.add("%s_%s" % (name, "on" if here or name == allsettings.whose(self.tab) else "off"))
             if here:
                 seen.add("at_" + name)
-        self.put("tabmark_" + self.tab, colour=argb(self.rows.accent(self.c)))
+        self.put("tabmark_" + allsettings.whose(self.tab), colour=argb(self.rows.accent(self.c)))
         return seen
 
     def _items(self):
@@ -290,7 +291,7 @@ class Page(Lines):
         for k in range(len(UNDER_Y)):
             self.put("under%d" % k, text=lines[k] if k < len(lines) else "")
         x, rows = WORDS_X, self.place == "rows"
-        keys = ("OK", say(32869)) if c.opens(row) or not rows else ("‹  ›", say(32877 if c.picture.held else 32875)), (say(32876), say(32893 if rows else 32256))
+        keys = ("OK", say(32869)) if c.opens(row) or not rows else ("‹  ›", say(32877 if c.picture.held else 32875)), (say(32876), say(allsettings.TAB_WORD[allsettings.INSIDE[self.tab]] if self.tab in allsettings.INSIDE else 32893 if rows else 32256))
         for k, (key, does) in enumerate(keys):
             for name, text, air in ("key", key, 10), ("does", does, 40):
                 wide = self.across(text, "small")
@@ -403,7 +404,11 @@ class Page(Lines):
                 if self.place == "tabs":
                     self.close()
                     return
-                self.place, self.item = "tabs", self.tab
+                if self.tab in allsettings.INSIDE:  # from a list to the row that opened it
+                    row, self.tab = allsettings.opener(self.tab), allsettings.whose(self.tab)
+                    self.item, self.at[self.tab] = self.tab, self.c.rows(self.tab).index(row)  # a tool may have brought one before it
+                else:
+                    self.place, self.item = "tabs", self.tab
                 self.update()
                 return
             before, was = self.c, (self.tab, self.row)
@@ -419,11 +424,11 @@ class Page(Lines):
 
     @staticmethod
     def _beside(tab):
-        k = allsettings.TABS.index(tab)
+        k = allsettings.TABS.index(allsettings.whose(tab))
         return allsettings.TABS[max(0, k - 1):k + 2]
 
     def _turn(self, way):
-        k = allsettings.TABS.index(self.tab) + way
+        k = allsettings.TABS.index(allsettings.whose(self.tab)) + way
         self.tab = self.item = allsettings.TABS[k % len(allsettings.TABS)]
 
     def _on_tabs(self, code):
@@ -453,6 +458,10 @@ class Page(Lines):
             if self.c.opens(row):
                 if code == GO_LEFT:
                     return False
+                if row in allsettings.LISTS:
+                    self.tab = allsettings.LISTS[row]
+                    self.at[self.tab] = 0
+                    return True
                 self._open(row)
                 return False
             before = self._place_of(row)
